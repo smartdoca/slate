@@ -255,6 +255,8 @@ export interface EditorComments<TAnchor = unknown> {
 }
 
 export interface RichTextEditorProps {
+  /** Controls the document display and controls. Defaults to light. */
+  colorMode?: 'light' | 'dark'
   /** Optional insertion-menu allowlist (slash and block menus). Omit for all blocks.
    * This configures UI, not clipboard validation or a document schema restriction. */
   insertMenu?: readonly BlockType[]

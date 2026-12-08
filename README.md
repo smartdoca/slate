@@ -36,6 +36,7 @@ export function Editor() {
 | `initialValue` | `EditorValue` | Value used when the editor mounts. |
 | `value` | `EditorValue` | Controlled value. |
 | `onChange` | `(value) => void` | Local document changes. |
+| `colorMode` | `"light" \| "dark"` | Display appearance. Defaults to light. |
 | `mode` | `EditorMode` | `readonly` stops editing. |
 | `autoFocus` | `boolean` | Focus the surface on mount. |
 | `className` | `string` | Class on the editor root. |
