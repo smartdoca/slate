@@ -1,3 +1,4 @@
+import { EditorColor } from './appearance'
 import { MediaPreviewProvider } from './mediaPreview'
 import { InsertMenuContext } from './insertMenu'
 import { applyDocumentProjection } from './slateCommands'
@@ -30,7 +31,7 @@ import { FormulaContext } from './formula'
 
 const ATOMIC_COPY_TYPES = new Set<RichElement['type']>(['columns', 'formula', 'table', 'image', 'video', 'flowchart', 'mindmap', 'attachment', 'card', 'code-block', 'divider'])
 
-export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorProps>(function RichTextEditor({ insertMenu, ariaLabel, initialValue = defaultValue, value, onChange, placeholder, titlePlaceholder, bodyPlaceholder, mode = 'edit', autoFocus = false, className = '', largeDocumentThreshold = 300, collaboration, resources, onAttachmentPreview, onMediaPreview, comments, formulaRenderer, firstLineTitle = false, locale, messages, language, onOutlineChange, onReady, onUploadStateChange, plugins = EMPTY_PLUGINS }, forwardedRef) {
+export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorProps>(function RichTextEditor({ insertMenu, ariaLabel, initialValue = defaultValue, value, onChange, placeholder, titlePlaceholder, bodyPlaceholder, mode = 'edit', colorMode = 'light', autoFocus = false, className = '', largeDocumentThreshold = 300, collaboration, resources, onAttachmentPreview, onMediaPreview, comments, formulaRenderer, firstLineTitle = false, locale, messages, language, onOutlineChange, onReady, onUploadStateChange, plugins = EMPTY_PLUGINS }, forwardedRef) {
   const uiLanguage = useMemo(() => composeEditorLanguage({ locale, language, messages }), [locale, language, messages])
   const firstLineTitleRef = useRef(firstLineTitle)
   firstLineTitleRef.current = firstLineTitle
@@ -436,7 +437,7 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
     return ensureStableIds(structuredClone(document.length ? document : [{ type: 'paragraph', id: createId(), children: [{ text: '' }] }]))
   }, [])
   const resolvedPlaceholder = placeholder || uiLanguage.placeholder
-  return <InsertMenuContext.Provider value={insertMenu}><EditorI18nProvider language={uiLanguage}><div lang={editorHtmlLang(locale, language)} className={`sk-editor ${isReadOnly ? 'is-readonly' : ''} ${largeDocument ? 'is-large-document' : ''} ${className}`} data-title-mode={firstLineTitle || undefined} data-revision={revision}>
+  return <EditorColor.Provider value={colorMode}><InsertMenuContext.Provider value={insertMenu}><EditorI18nProvider language={uiLanguage}><div lang={editorHtmlLang(locale, language)} className={`sk-editor ${isReadOnly ? 'is-readonly' : ''} ${largeDocument ? 'is-large-document' : ''} ${className}`} data-color-mode={colorMode} data-title-mode={firstLineTitle || undefined} data-revision={revision}>
     <Slate editor={editor} initialValue={initialDocument} onChange={handleChange}>
       <ResourceProvider editor={editor} config={resourceConfig} readOnly={isReadOnly} onStateChange={onUploadStateChange} onAttachmentPreview={onAttachmentPreview} runtimeRef={resourceRuntime}>
       <MediaPreviewProvider editor={editor} onPreview={onMediaPreview}>
@@ -490,5 +491,5 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
       </MediaPreviewProvider>
       </ResourceProvider>
     </Slate>
-  </div></EditorI18nProvider></InsertMenuContext.Provider>
+  </div></EditorI18nProvider></InsertMenuContext.Provider></EditorColor.Provider>
 })
