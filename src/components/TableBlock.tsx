@@ -1,4 +1,4 @@
-import { displayColor } from '../appearance'
+import { displayColor, useEditorColor } from '../appearance'
 import { useEditorI18n } from '../i18n'
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { Editor, Element, Node, Path, Text, Transforms } from 'slate'
@@ -423,9 +423,10 @@ export function TableBlock({ attributes, children, element }: { attributes: Reco
 
 export function TableRow({ attributes, children, element }: { attributes: Record<string, unknown>; children: ReactNode; element: TableRowElement }) { return <tr {...attributes} style={{ height: element.height }}>{children}</tr> }
 export function TableCell({ attributes, children, element }: { attributes: Record<string, unknown>; children: ReactNode; element: TableCellElement }) {
+  const colorMode = useEditorColor()
   const readOnly = useReadOnly(); const editor = useSlateStatic(); const selection = useContext(TableSelectionContext); const path = DOMEditor.findPath(editor, element); const tablePath = selection ? DOMEditor.findPath(editor, selection.table) : path.slice(0, -2); const point = { row: path[tablePath.length], column: path[tablePath.length + 1] }
   const presentation = selection ? tableCellPresentationAt(selection.table, point.row, point.column) : { hidden: false, rowspan: 1, colspan: 1 }
   const inRange = selection?.bounds ? point.row >= selection.bounds.minRow && point.row <= selection.bounds.maxRow && point.column >= selection.bounds.minColumn && point.column <= selection.bounds.maxColumn : false
   const activate = (event: PointerEvent<HTMLTableCellElement>) => selection?.begin(point, event)
-  return <td {...attributes} className={`${inRange ? 'is-cell-selected' : ''} ${point.column === 0 ? 'is-first-column' : ''}`} onPointerDown={activate} onPointerEnter={event => { selection?.hover(point); selection?.extend(point, event) }} onPointerUp={event => selection?.end(point, event, Node.string(element))} onContextMenu={event => selection?.context(point, event)} colSpan={presentation.colspan} rowSpan={presentation.rowspan} style={{ display: presentation.hidden ? 'none' : undefined, background: element.backgroundColor === 'transparent' ? undefined : displayColor(element.backgroundColor, 'background'), verticalAlign: element.verticalAlign || 'top', textAlign: element.align }}><div className="sk-table-cell-content">{children}</div></td>
+  return <td {...attributes} className={`${inRange ? 'is-cell-selected' : ''} ${point.column === 0 ? 'is-first-column' : ''}`} onPointerDown={activate} onPointerEnter={event => { selection?.hover(point); selection?.extend(point, event) }} onPointerUp={event => selection?.end(point, event, Node.string(element))} onContextMenu={event => selection?.context(point, event)} colSpan={presentation.colspan} rowSpan={presentation.rowspan} style={{ display: presentation.hidden ? 'none' : undefined, background: element.backgroundColor === 'transparent' ? undefined : displayColor(element.backgroundColor, colorMode, 'background'), verticalAlign: element.verticalAlign || 'top', textAlign: element.align }}><div className="sk-table-cell-content">{children}</div></td>
 }

@@ -1,4 +1,4 @@
-import { displayColor } from '../appearance'
+import { displayColor, useEditorColor } from '../appearance'
 import { useMediaPreview } from '../mediaPreview'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { ColumnBlock, ColumnsBlock } from './ColumnsBlock'
@@ -168,12 +168,13 @@ function ImageBlock({ element }: { element: ImageElement }) {
 }
 
 function CardBlock({ element, children }: { element: CardElement; children: React.ReactNode }) {
+  const colorMode = useEditorColor()
   const { t } = useEditorI18n()
 
   const editor = useSlateStatic(); const update = (patch: Partial<CardElement>) => Transforms.setNodes(editor, patch, { at: DOMEditor.findPath(editor, element) })
   const readOnly = useReadOnly()
   const [iconOpen, setIconOpen] = useState(false)
-  return <div className="sk-card" style={{ '--card-color': displayColor(element.color || '#eef6ff', 'background') } as CSSProperties}>
+  return <div className="sk-card" style={{ '--card-color': displayColor(element.color || '#eef6ff', colorMode, 'background') } as CSSProperties}>
     <div className="sk-card-icon-wrap" contentEditable={false}><button disabled={readOnly} className="sk-card-icon" aria-label={t("ui.changeCardIcon")} title={t("ui.changeCardIcon")} onMouseDown={event => event.preventDefault()} onClick={() => setIconOpen(value => !value)}>{element.icon || '💡'}</button>{iconOpen && !readOnly && <div className="sk-card-icon-picker" onPointerDown={event => event.stopPropagation()}>
       <strong>{t("ui.chooseIcon")}</strong><div>{['💡', '✨', '📌', '✅', '⚠️', '❗', '📣', '📝', '🎯', '🚀', '❤️', '🔗'].map(icon => <button className={element.icon === icon ? 'is-active' : ''} key={icon} aria-label={t("ui.useIconValue", { 0: icon })} onClick={() => { update({ icon }); setIconOpen(false) }}>{icon}</button>)}</div>
       <label>{t("ui.custom")}<input aria-label={t("ui.customCardIcon")} value={element.icon || ''} maxLength={12} placeholder={t("ui.enterEmojiOrText")} onChange={event => update({ icon: event.target.value })} onKeyDown={event => { if (event.key === 'Enter') setIconOpen(false) }} /></label>
@@ -327,6 +328,7 @@ export function ElementRenderer(props: RenderElementProps & { placeholder?: stri
 }
 
 export function LeafRenderer({ attributes, children, leaf }: { attributes: Record<string, unknown>; children: React.ReactNode; leaf: Record<string, unknown> }) {
+  const colorMode = useEditorColor()
   let content = children
   if (leaf.bold) content = <strong>{content}</strong>
   if (leaf.italic) content = <em>{content}</em>
@@ -337,5 +339,5 @@ export function LeafRenderer({ attributes, children, leaf }: { attributes: Recor
   if (leaf.code) content = <code className="sk-inline-code">{content}</code>
   if (leaf.commentId) content = <span className={`sk-comment-anchor ${leaf.commentActive ? 'is-active' : ''}`} data-comment-id={String(leaf.commentId)}>{content}</span>
   if (leaf.remoteSessionId) content = <span className={`sk-remote-selection ${leaf.remoteCollapsed ? 'is-caret' : ''}`} data-session-id={String(leaf.remoteSessionId)} data-name={leaf.remoteName ? String(leaf.remoteName) : undefined} title={leaf.remoteName ? String(leaf.remoteName) : undefined} style={{ '--sk-remote-color': String(leaf.remoteColor || '#3370ff') } as CSSProperties}>{content}</span>
-  return <span {...attributes} style={{ fontFamily: typeof leaf.fontFamily === 'string' ? leaf.fontFamily : undefined, fontSize: leaf.fontSize ? `${leaf.fontSize}px` : undefined, color: displayColor(leaf.color), backgroundColor: displayColor(leaf.backgroundColor, 'background') }}>{content}</span>
+  return <span {...attributes} style={{ fontFamily: typeof leaf.fontFamily === 'string' ? leaf.fontFamily : undefined, fontSize: leaf.fontSize ? `${leaf.fontSize}px` : undefined, color: displayColor(leaf.color, colorMode), backgroundColor: displayColor(leaf.backgroundColor, colorMode, 'background') }}>{content}</span>
 }
