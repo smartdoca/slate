@@ -342,10 +342,43 @@ export function makeEdge(edge: Partial<DiagramEdge> & { source: string; target: 
   return { id: edge.id || createId(), shape: 'edge', parent: edge.parentId, source, target, vertices: data.lineType === 'straight' ? [] : edge.vertices, router: routed ? data.routeMode === 'manual' ? { name: 'orth', args: { padding: 8 } } : { name: 'manhattan', args: { padding: 8, step: 8, perpendicular: false } } : { name: 'normal' }, connector: edgeConnector(data), attrs: edgeAttrs(data), labels: edgeLabels(data), data, zIndex: edge.zIndex ?? 0 }
 }
 
+function serializeDiagramEdge(edge: Edge, defaults: EdgeData): DiagramEdge {
+  const data = edge.getData<EdgeData>() || defaults
+  const source = edge.getSourceCellId(), target = edge.getTargetCellId()
+  const sourcePoint = edge.getSourcePoint(), targetPoint = edge.getTargetPoint()
+  return {
+    id: edge.id, parentId: edge.getParentId(), source, target,
+    sourcePort: edge.getSourcePortId(), targetPort: edge.getTargetPortId(),
+    sourceAnchor: (edge.getSource() as Edge.TerminalCellData).anchor as DiagramEdge['sourceAnchor'],
+    targetAnchor: (edge.getTarget() as Edge.TerminalCellData).anchor as DiagramEdge['targetAnchor'],
+    ...(!source ? { sourcePoint: { x: sourcePoint.x, y: sourcePoint.y } } : {}),
+    ...(!target ? { targetPoint: { x: targetPoint.x, y: targetPoint.y } } : {}),
+    label: data.label, lineJoin: data.lineJoin, lineJump: data.lineJump, jumpSize: data.jumpSize,
+    sourceArrowSize: data.sourceArrowSize, targetArrowSize: data.targetArrowSize,
+    sourceOffset: data.sourceOffset, targetOffset: data.targetOffset, sourceArrow: data.sourceArrow, targetArrow: data.targetArrow,
+    arrowSize: data.arrowSize, labelPosition: data.labelPosition, fontFamily: data.fontFamily, textColor: data.textColor,
+    bold: data.bold, italic: data.italic, underline: data.underline, lineType: data.lineType, lineStyle: data.lineStyle,
+    arrow: data.arrow, color: data.color, thickness: data.thickness, fontSize: data.fontSize, opacity: data.opacity,
+    zIndex: edge.getZIndex(), routeMode: edge.getData()?.routeMode,
+    vertices: data.lineType === 'straight' ? [] : edge.getVertices().map(point => ({ x: point.x, y: point.y })),
+  }
+}
+
+function diagramCellSnapshots<T extends { id: string }>(cells: T[]): Map<string, string> {
+  return new Map(cells.map(cell => [cell.id, JSON.stringify(cell)]))
+}
+
+function keepUneditedDiagramCells<T extends { id: string }>(cells: T[], original: T[], loaded: Map<string, string>): T[] {
+  const saved = new Map(original.map(cell => [cell.id, cell]))
+  return cells.map(cell => loaded.get(cell.id) === JSON.stringify(cell) ? saved.get(cell.id) ?? cell : cell)
+}
+
 function X6Editor({ element, close, commit }: { element: FlowchartElement; close(): void; commit(nodes: DiagramNode[], edges: DiagramEdge[], previewSvg: string, size: { width: number; height: number }, settings: DiagramCanvasSettings): void }) {
   const { t } = useEditorI18n()
 
   const canvasRef = useRef<HTMLDivElement>(null); const minimapRef = useRef<HTMLDivElement>(null); const graphRef = useRef<Graph | null>(null)
+  const loadedCells = useRef<{ nodes: Map<string, string>; edges: Map<string, string> } | null>(null)
+  const mermaidCells = useRef(new Set<string>())
   const [revision, setRevision] = useState(0); const [selected, setSelected] = useState<{ kind: 'node' | 'edge'; id: string } | null>(null)
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null)
   type TextEditor = { kind: 'node' | 'edge'; id: string; x: number; y: number; width: number; fontSize: number; value: string }
@@ -421,6 +454,10 @@ function X6Editor({ element, close, commit }: { element: FlowchartElement; close
     })
     graph.getEdges().forEach(edge => applyEdgeGeometry(edge, edge.getData<EdgeData>()))
     restoreDiagramParents(graph)
+    loadedCells.current = {
+      nodes: diagramCellSnapshots(graph.getNodes().map(serializeDiagramNode)),
+      edges: diagramCellSnapshots(graph.getEdges().map(edge => serializeDiagramEdge(edge, edgeDefaultsRef.current))),
+    }
     graph.cleanHistory()
     graph.on('edge:connected', ({ edge }) => applyEdgeGeometry(edge, edge.getData<EdgeData>(), false, true))
     graph.on('edge:added', ({ edge }) => applyEdgeGeometry(edge, edge.getData<EdgeData>(), false, true))
@@ -651,6 +688,7 @@ function X6Editor({ element, close, commit }: { element: FlowchartElement; close
       nodes.forEach(node => added.push(graph.addNode(node)))
       edges.forEach(edge => added.push(graph.addEdge(edge)))
     })
+    added.forEach(cell => mermaidCells.current.add(cell.id))
     graph.resetSelection(added)
     setSelected(null)
     refresh()
@@ -792,8 +830,14 @@ function X6Editor({ element, close, commit }: { element: FlowchartElement; close
     // painted twice so the document preview contains exactly the path the user saw.
     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
     if (graphRef.current !== current) return
-    const nodes = current.getNodes().map(serializeDiagramNode)
-    const edges = current.getEdges().map(item => { const data = item.getData<EdgeData>() || edgeDefaults; const source = item.getSourceCellId(); const target = item.getTargetCellId(); const sourcePoint = item.getSourcePoint(); const targetPoint = item.getTargetPoint(); return { id: item.id, parentId: item.getParentId(), source, target, sourcePort: item.getSourcePortId(), targetPort: item.getTargetPortId(), sourceAnchor: (item.getSource() as Edge.TerminalCellData).anchor as DiagramEdge['sourceAnchor'], targetAnchor: (item.getTarget() as Edge.TerminalCellData).anchor as DiagramEdge['targetAnchor'], ...(!source ? { sourcePoint: { x: sourcePoint.x, y: sourcePoint.y } } : {}), ...(!target ? { targetPoint: { x: targetPoint.x, y: targetPoint.y } } : {}), label: data.label, lineJoin: data.lineJoin, lineJump: data.lineJump, jumpSize: data.jumpSize, sourceArrowSize: data.sourceArrowSize, targetArrowSize: data.targetArrowSize, sourceOffset: data.sourceOffset, targetOffset: data.targetOffset, sourceArrow: data.sourceArrow, targetArrow: data.targetArrow, arrowSize: data.arrowSize, labelPosition: data.labelPosition, fontFamily: data.fontFamily, textColor: data.textColor, bold: data.bold, italic: data.italic, underline: data.underline, lineType: data.lineType, lineStyle: data.lineStyle, arrow: data.arrow, color: data.color, thickness: data.thickness, fontSize: data.fontSize, opacity: data.opacity, zIndex: item.getZIndex(), routeMode: item.getData()?.routeMode, vertices: data.lineType === 'straight' ? [] : item.getVertices().map(point => ({ x: point.x, y: point.y })) } })
+    let nodes = current.getNodes().map(serializeDiagramNode)
+    let edges = current.getEdges().map(edge => serializeDiagramEdge(edge, edgeDefaults))
+    const loaded = loadedCells.current
+    if (loaded && current.getCells().some(cell => mermaidCells.current.has(cell.id))) {
+      // Keep the original records for untouched cells, including omitted defaults.
+      nodes = keepUneditedDiagramCells(nodes, element.nodes, loaded.nodes)
+      edges = keepUneditedDiagramCells(edges, element.edges, loaded.edges)
+    }
     if (!nodes.length && !edges.length) { commit(nodes, edges, EMPTY_DIAGRAM_PREVIEW, { width: 680, height: 300 }, settings); setSaving(false); return }
     const box = current.getContentBBox().inflate(28)
     const edgeIds = edges.map(edge => edge.id)
