@@ -7,7 +7,7 @@ import { ensureStableIds } from './schema'
 import { tableCellAnchorAt, tableCellPresentationAt } from './table'
 import type { BlockType, ParagraphElement, RichEditor, RichElement, RichText } from './types'
 
-const VOIDS: BlockType[] = ['formula', 'image', 'video', 'divider', 'attachment', 'flowchart', 'mindmap']
+const VOIDS: BlockType[] = ['formula', 'image', 'video', 'divider', 'attachment', 'flowchart', 'mindmap', 'mermaid']
 const TEXT_BLOCKS: BlockType[] = ['paragraph']
 const titleMap = { 'heading-one': 'h1', 'heading-two': 'h2', 'heading-three': 'h3', 'heading-four': 'h4', 'heading-five': 'h5' } as const
 const paragraphMatch = (node: unknown): node is ParagraphElement => Element.isElement(node) && node.type === 'paragraph'

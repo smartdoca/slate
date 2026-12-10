@@ -283,7 +283,7 @@ function inlineDocx(children: RichNode[], state: PackageState, blockId: string):
 function paragraphXml(element: RichElement, state: PackageState, overrideChildren?: RichNode[]) {
   const data = element as unknown as Record<string, unknown>
   const title = element.type === 'paragraph' ? element.title : undefined
-  const style = element.type === 'code-block' ? 'Code' : title ? `Heading${title.slice(1)}` : undefined
+  const style = (element.type === 'code-block' || element.type === 'mermaid') ? 'Code' : title ? `Heading${title.slice(1)}` : undefined
   const list = data.list
   const properties = `<w:pPr>${element.align === 'left' || element.align === 'center' || element.align === 'right' ? `<w:jc w:val="${element.align}"/>` : ''}${style ? `<w:pStyle w:val="${style}"/>` : ''}${list ? `<w:numPr><w:ilvl w:val="${Number(data.indentation || 0)}"/><w:numId w:val="${list === 'ul' ? 1 : 2}"/></w:numPr>` : ''}</w:pPr>`
   const children = overrideChildren || element.children
@@ -329,6 +329,10 @@ async function attachmentXml(element: RichElement, state: PackageState) {
 async function blockXml(element: RichElement, state: PackageState): Promise<string> {
   if (element.type === 'paragraph') return paragraphXml(element, state)
   if (element.type === 'code-block') return paragraphXml(element, state, [{ text: element.code ?? Node.string(element), code: true }])
+  if (element.type === 'mermaid') {
+    warning(state.warnings, 'format-degraded', 'Mermaid was exported as editable source text.', element.id)
+    return paragraphXml(element, state, [{ text: element.code, code: true }])
+  }
   if (element.type === 'table') {
     const rows = element.children as TableRowElement[]; const grid = element.columns.map(column => `<w:gridCol w:w="${Math.max(600, Math.round(column.width * 15))}"/>`).join('')
     if (element.merges.length) warning(state.warnings, 'format-degraded', 'Merged table cells were exported as independent cells.', element.id)

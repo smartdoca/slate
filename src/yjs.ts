@@ -78,7 +78,7 @@ const childrenOf = (text: Y.Text, codecs: ReadonlyMap<string, YjsInlineCodec>): 
   return children.length ? children : [{ text: '' }]
 }
 const isTextBlock = (node: RichElement, codecs: ReadonlyMap<string, YjsInlineCodec>) => node.type !== 'link' && !codecs.has(node.type) && node.children.every(child => Text.isText(child) || child.type === 'link' || codecs.has(child.type))
-const textFields = (node: RichElement) => node.type === 'image' ? ['caption'] : node.type === 'formula' ? ['source'] : node.type === 'code-block' ? ['code'] : []
+const textFields = (node: RichElement) => node.type === 'image' ? ['caption'] : node.type === 'formula' ? ['source'] : (node.type === 'code-block' || node.type === 'mermaid') ? ['code'] : []
 
 /** Apply a minimal text edit, preserving CRDT item identities and relative positions. */
 function writeText(text: Y.Text, children: RichNode[], codecs: ReadonlyMap<string, YjsInlineCodec>) {

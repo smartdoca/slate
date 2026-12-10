@@ -241,6 +241,10 @@ export async function exportMarkdown(value: EditorValue, options: Omit<DocumentE
       const prefix = title ? `${'#'.repeat(Number(title.slice(1)))} ` : data.list === 'ol' ? `${Number(data.listOrder || 1)}. ` : data.list === 'ul' ? '- ' : data.list === 'checkbox' ? `- [${data.checked ? 'x' : ' '}] ` : data.quote ? '> ' : ''
       lines.push(`${'  '.repeat(Number(data.indentation || 0))}${prefix}${text}`, ''); continue
     }
+    if (element.type === 'mermaid') {
+      lines.push('```mermaid', element.code, '```', '')
+      continue
+    }
     if (element.type === 'code-block') {
       if (/^(?:mermaid|flow|dot)$/i.test(element.language || '')) warning(warnings, 'format-degraded', `The ${element.language} diagram was exported as code; editable diagram structure is not supported.`, element.id)
       lines.push(`\`\`\`${element.language || ''}`, element.code ?? Node.string(element), '```', ''); continue

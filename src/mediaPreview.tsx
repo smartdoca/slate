@@ -3,9 +3,9 @@ import { Editor, Element } from 'slate'
 import { useSlateStatic } from 'slate-react'
 import { useEditorI18n } from './i18n'
 import { useResourceRuntime } from './resources'
-import type { DiagramElement, ImageElement, MediaPreviewEvent, MediaPreviewItem, RichEditor } from './types'
+import type { DiagramElement, ImageElement, MediaPreviewEvent, MediaPreviewItem, MermaidElement, RichEditor } from './types'
 
-type MediaElement = ImageElement | DiagramElement
+type MediaElement = ImageElement | DiagramElement | MermaidElement
 type Projection = { src: string; width?: number; height?: number }
 const MediaPreviewContext = createContext<{
   register(element: MediaElement, projection: Projection): () => void
@@ -23,17 +23,21 @@ export function MediaPreviewProvider({ editor, onPreview, children }: { editor: 
   const open = useCallback((element: MediaElement) => {
     if (!onPreview) return false
     const items: MediaPreviewItem[] = []
-    for (const [node] of Editor.nodes(editor, { at: [], match: node => Element.isElement(node) && ['image', 'flowchart', 'mindmap'].includes(node.type) })) {
+    for (const [node] of Editor.nodes(editor, { at: [], match: node => Element.isElement(node) && ['image', 'flowchart', 'mindmap', 'mermaid'].includes(node.type) })) {
       const media = node as MediaElement
       if (media.type === 'image' && (!media.path || runtime.stateFor(media.id))) continue
       const projection = projections.current.get(media)
-      const name = media.type === 'image' ? media.alt || t('ui.image') : t(media.type === 'flowchart' ? 'diagram.downloadFilename' : 'mindmap.downloadFilename')
-      const alt = media.type === 'image' ? media.alt || '' : t(media.type === 'flowchart' ? 'ui.flowchart' : 'ui.mindMap')
+      const name = media.type === 'image' ? media.alt || t('ui.image')
+        : media.type === 'mermaid' ? 'mermaid'
+          : t(media.type === 'flowchart' ? 'diagram.downloadFilename' : 'mindmap.downloadFilename')
+      const alt = media.type === 'image' ? media.alt || ''
+        : media.type === 'mermaid' ? t('mermaid.title')
+          : t(media.type === 'flowchart' ? 'ui.flowchart' : 'ui.mindMap')
       let pending: Promise<string> | undefined
       items.push({
         id: media.id, type: media.type, name, alt,
         ...(media.type === 'image' ? { path: media.path, caption: media.caption } : {}),
-        width: projection?.width ?? media.width,
+        width: projection?.width ?? ('width' in media ? media.width : undefined),
         height: projection?.height,
         src: projection?.src,
         resolveUrl: () => {
@@ -43,6 +47,10 @@ export function MediaPreviewProvider({ editor, onPreview, children }: { editor: 
           if (pending) return pending
           pending = (async () => {
             if (projection?.src) return projection.src
+            if (media.type === 'mermaid') {
+              const { createMermaidPreview } = await import('./mermaidPreview')
+              return (await createMermaidPreview(media.code)).src
+            }
             if (media.type === 'flowchart') {
               const { createFlowchartPreview } = await import('./components/DiagramBlock')
               const { svg } = await createFlowchartPreview(media)

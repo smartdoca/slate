@@ -7,7 +7,7 @@ import type { RenderElementProps, RenderLeafProps } from 'slate-react'
 export type Align = 'left' | 'center' | 'right'
 export type TitleLevel = 'h1' | 'h2' | 'h3' | 'h4' | 'h5'
 export type ListStyle = 'ul' | 'ol' | 'checkbox'
-export type BlockType = 'paragraph' | 'heading-one' | 'heading-two' | 'heading-three' | 'heading-four' | 'heading-five' | 'block-quote' | 'bulleted-list' | 'numbered-list' | 'list-item' | 'todo' | 'code-block' | 'formula' | 'divider' | 'image' | 'video' | 'attachment' | 'card' | 'table' | 'table-row' | 'table-cell' | 'columns' | 'column' | 'flowchart' | 'mindmap' | 'link' | `custom:${string}`
+export type BlockType = 'paragraph' | 'heading-one' | 'heading-two' | 'heading-three' | 'heading-four' | 'heading-five' | 'block-quote' | 'bulleted-list' | 'numbered-list' | 'list-item' | 'todo' | 'code-block' | 'mermaid' | 'formula' | 'divider' | 'image' | 'video' | 'attachment' | 'card' | 'table' | 'table-row' | 'table-cell' | 'columns' | 'column' | 'flowchart' | 'mindmap' | 'link' | `custom:${string}`
 
 export type RichText = {
   text: string
@@ -26,6 +26,7 @@ type BaseBlock = { id: string; align?: Align; children: RichNode[] }
 export type CustomElement = BaseBlock & { type: `custom:${string}`; [key: string]: unknown }
 export type ParagraphElement = BaseBlock & { type: 'paragraph'; title?: TitleLevel; list?: ListStyle; checked?: boolean; quote?: boolean; indentation?: number; listOrder?: number }
 export type CodeElement = BaseBlock & { type: 'code-block'; language?: string; code?: string }
+export type MermaidElement = BaseBlock & { type: 'mermaid'; code: string }
 export type FormulaElement = BaseBlock & { type: 'formula'; source: string }
 export type DividerElement = BaseBlock & { type: 'divider' }
 export type ImageElement = BaseBlock & { type: 'image'; path?: string; alt?: string; width?: number; caption?: string; showCaption?: boolean; displayStyle?: 'plain' | 'rounded' | 'bordered' | 'shadow' }
@@ -59,7 +60,7 @@ export type DiagramElement = FlowchartElement | MindMapElement
 /** A view snapshot, scoped to one document. IDs are native block IDs, not URLs. */
 export interface MediaPreviewItem {
   id: string
-  type: 'image' | 'flowchart' | 'mindmap'
+  type: 'image' | 'flowchart' | 'mindmap' | 'mermaid'
   name: string
   alt: string
   /** Stable image resource path. Absent for generated diagram projections. */
@@ -82,7 +83,7 @@ export interface MediaPreviewEvent {
   items: readonly MediaPreviewItem[]
 }
 export type LinkElement = BaseBlock & { type: 'link'; url: string }
-export type RichElement = ParagraphElement | CodeElement | FormulaElement | DividerElement | ImageElement | VideoElement | AttachmentElement | CardElement | TableElement | TableRowElement | TableCellElement | ColumnsElement | ColumnElement | DiagramElement | LinkElement | CustomElement
+export type RichElement = ParagraphElement | CodeElement | MermaidElement | FormulaElement | DividerElement | ImageElement | VideoElement | AttachmentElement | CardElement | TableElement | TableRowElement | TableCellElement | ColumnsElement | ColumnElement | DiagramElement | LinkElement | CustomElement
 export type RichNode = RichElement | RichText
 export type RichEditor = BaseEditor & ReactEditor & HistoryEditor
 export type EditorValue = Descendant[]
@@ -168,6 +169,7 @@ export interface EditorCommands {
   insertColumns(count: 2 | 3 | 4): void
   insertTable(rows: number, columns: number): void
   insertImage(resource: Omit<ImageElement, 'id' | 'type' | 'children'>): void
+  insertMermaid(code?: string): void
   insertFormula(source?: string): void
   insertVideo(resource: Omit<VideoElement, 'id' | 'type' | 'children'>): void
   insertAttachment(resource: Omit<AttachmentElement, 'id' | 'type' | 'children'>): void

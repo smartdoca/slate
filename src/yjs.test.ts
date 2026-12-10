@@ -186,3 +186,31 @@ describe('shared table commands and Yjs convergence', () => {
     const restored = new YjsDocument(new Y.Doc()); Y.applyUpdate(restored.doc, Y.encodeStateAsUpdate(a.doc)); expect(restored.getValue()).toEqual(a.getValue())
   })
 })
+
+it('merges Mermaid code edits as text and keeps its multiline snapshot', () => {
+  const code = 'flowchart LR\n  A --> B\n  B --> C\n'
+  const node: RichElement = { id: 'mermaid-source', type: 'mermaid', code, children: [{ text: '' }] }
+  const first = new YjsDocument(new Y.Doc())
+  const second = new YjsDocument(new Y.Doc())
+  try {
+    first.initialize([node])
+    second.restore(Y.encodeStateAsUpdate(first.doc))
+    first.acceptEditorValue(first.getValue(), [{ ...node, code: code.replace('A --> B', 'A --> Review') }])
+    second.acceptEditorValue(second.getValue(), [{ ...node, code: code.replace('B --> C', 'B --> C\n\n  C --> Done') }])
+    sync(first, second)
+    const restored = new YjsDocument(new Y.Doc())
+    try {
+      expect(restored.restore(Y.encodeStateAsUpdate(first.doc))).toEqual([{
+        ...node, code: 'flowchart LR\n  A --> Review\n  B --> C\n\n  C --> Done\n',
+      }])
+    } finally {
+      restored.destroy()
+      restored.doc.destroy()
+    }
+  } finally {
+    first.destroy()
+    second.destroy()
+    first.doc.destroy()
+    second.doc.destroy()
+  }
+})

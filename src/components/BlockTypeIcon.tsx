@@ -1,4 +1,4 @@
-import { Braces, CheckSquare, Columns3, CreditCard, GitBranch, Heading1, Heading2, Heading3, Heading4, Heading5, Image, List, ListOrdered, Minus, Network, Paperclip, Quote, Sigma, Table2, Text } from 'lucide-react'
+import { Braces, CheckSquare, Columns3, CreditCard, GitBranch, Workflow, Heading1, Heading2, Heading3, Heading4, Heading5, Image, List, ListOrdered, Minus, Network, Paperclip, Quote, Sigma, Table2, Text } from 'lucide-react'
 import type { BlockType } from '../types'
 
 const icons = {
@@ -8,7 +8,7 @@ const icons = {
   todo: CheckSquare, 'bulleted-list': List, 'numbered-list': ListOrdered,
   'block-quote': Quote, 'code-block': Braces, divider: Minus,
   table: Table2, columns: Columns3, image: Image, video: Image,
-  flowchart: GitBranch, mindmap: Network, card: CreditCard,
+  flowchart: GitBranch, mermaid: Workflow, mindmap: Network, card: CreditCard,
   attachment: Paperclip, formula: Sigma,
 }
 

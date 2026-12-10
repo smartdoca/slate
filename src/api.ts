@@ -2,6 +2,7 @@ import { Editor, Element, Range, Transforms } from 'slate'
 import { HistoryEditor } from 'slate-history'
 import { ReactEditor } from 'slate-react'
 import { createId } from './data'
+import { createMermaidBlock } from './mermaidBlock'
 import { createColumnsBlock, executeColumnsCommand } from './columns'
 import { createTable } from './table'
 import { executeTableCommand, collaborationHistory } from './slateCommands'
@@ -40,6 +41,7 @@ export function createEditorCommands(editor: RichEditor, upload?: (kind: Resourc
     insertTable: (rows, columns) => insert(createTableBlock(rows, columns)),
     table: command => executeTableCommand(editor, command),
     insertImage: resource => insert({ type: 'image', id: createId(), width: 640, ...resource, children: [{ text: '' }] }),
+    insertMermaid: code => insert(createMermaidBlock(code)),
     insertFormula: (source = '') => insert({ type: 'formula', id: createId(), source, children: [{ text: '' }] }),
     insertVideo: resource => insert({ type: 'video', id: createId(), width: 640, ...resource, children: [{ text: '' }] }),
     insertAttachment: resource => insert({ type: 'attachment', id: createId(), ...resource, children: [{ text: '' }] }),
