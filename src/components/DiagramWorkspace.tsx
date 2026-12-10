@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { Graph, Node, Edge } from '@antv/x6'
-import { AlignCenter, AlignHorizontalDistributeCenter, AlignLeft, AlignRight, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bold, BringToFront, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, CornerDownRight, Download, Grid3X3, Hand, Italic, Layers, List, Maximize2, MousePointer2, Network, PaintBucket, PanelLeft, PanelRight, Pencil, Plus, Redo2, Save, Search, SendToBack, Square, Trash2, Type, Underline, Undo2, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { AlignCenter, AlignHorizontalDistributeCenter, AlignLeft, AlignRight, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bold, BringToFront, Check, ChevronDown, ChevronLeft, ChevronRight, Code, Copy, CornerDownRight, Download, Grid3X3, Hand, Italic, Layers, List, Maximize2, MousePointer2, Network, PaintBucket, PanelLeft, PanelRight, Pencil, Plus, Redo2, Save, Search, SendToBack, Square, Trash2, Type, Underline, Undo2, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { useEditorI18n } from '../i18n'
 import { diagramPaths } from '../diagramShapes'
 import { blockArrowGeometry } from '../diagramArrows'
@@ -18,6 +18,7 @@ type WorkspaceProps = {
   settings: DiagramCanvasSettings; changeSettings(patch: Partial<DiagramCanvasSettings>): void
   shapes: DiagramShapeEntry[]; presets: Array<{ name: string; color: string; fillColor: string; textColor: string }>
   addShape(type: DiagramNodeType, preset?: Partial<DiagramNode>, connect?: boolean): void
+  openMermaidImport(): void
   insertTemplate(type: DiagramTemplate): void; updateNode(patch: Partial<NodeData>): void; updateEdge(patch: Partial<EdgeData>): void
   changeEdgeDefaults(patch: Partial<EdgeData>): void; command(action: DiagramCommand, value?: string | number): void
   save(): void; close(): void; saving: boolean; dirty: boolean; error?: string | null; children: ReactNode
@@ -170,6 +171,7 @@ export function DiagramWorkspace(props: WorkspaceProps) {
       <label className="sk-draw-color-tool" title={t('ui.strokeColor')}><Pencil size={18} /><input type="color" aria-label={t('ui.strokeColor')} value={edge ? edgeStyle.color : style.color || '#000000'} onChange={event => edge ? updateEdge({ color: event.target.value }) : updateNode({ color: event.target.value })} /><span style={{ background: edge ? edgeStyle.color : style.color || '#000000' }} /></label><i />
       {iconButton(t('ui.independentEdge'), <ArrowRight />, () => command('edge'))}
       <button data-draw-menu="connection" data-line-type={edgeStyle.lineType} aria-label={t('ui.edgeType')} title={t(edgeStyle.lineType === 'step' ? 'ui.orthogonal' : edgeStyle.lineType === 'smoothstep' ? 'ui.roundedEdge' : edgeStyle.lineType === 'straight' ? 'ui.straight' : 'ui.curve')} aria-haspopup="menu" aria-expanded={menu === 'connection'} onClick={() => toggleMenu('connection')}><DiagramRouteIcon type={edgeStyle.lineType} /><ChevronDown size={10} /></button><i />
+      {iconButton(t('mermaid.import'), <Code />, props.openMermaidImport, !graph)}
       {iconButton(t('ui.freeText'), <Type />, () => command('text'))}{iconButton(t('ui.copy'), <Copy />, () => command('duplicate'), !hasSelection)}
       {iconButton(t('ui.autoLayout'), <Network />, () => command('layout'), !graph?.getNodes().length)}<i />
       {iconButton(t('diagram.panTool'), <Hand />, () => props.setPan(!props.pan), false, props.pan)}{iconButton(t('diagram.selectTool'), <MousePointer2 />, () => props.setPan(false), false, !props.pan)}

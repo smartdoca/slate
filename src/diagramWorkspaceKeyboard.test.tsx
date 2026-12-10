@@ -13,7 +13,7 @@ it.each(['ctrlKey', 'metaKey'] as const)('saves with %s+S from labels, propertie
     graph: null, node: null, edge: null, revision: 0, zoom: 100,
     defaultNode: {}, edgeDefaults: { lineType: 'step', lineStyle: 'solid', arrow: 'end', color: '#000000', thickness: 1, fontSize: 12, opacity: 1 },
     settings: { grid: true, gridSize: 10, pageView: true, paper: 'a4', landscape: false, backgroundColor: '#ffffff', connectionArrows: true, connectionPoints: true, guides: true, minimap: false },
-    changeSettings: vi.fn(), shapes: [], presets: [], addShape: vi.fn(), insertTemplate: vi.fn(), updateNode: vi.fn(), updateEdge: vi.fn(), changeEdgeDefaults: vi.fn(), command: vi.fn(),
+    changeSettings: vi.fn(), shapes: [], presets: [], addShape: vi.fn(), openMermaidImport: () => {}, insertTemplate: vi.fn(), updateNode: vi.fn(), updateEdge: vi.fn(), changeEdgeDefaults: vi.fn(), command: vi.fn(),
     save, close: vi.fn(), saving: false, dirty: false, pan: false, setPan: vi.fn(),
     children: createElement('textarea', { 'aria-label': 'Draft label', onBlur: () => actions.push('commit') }),
   }

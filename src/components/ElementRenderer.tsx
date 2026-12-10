@@ -5,10 +5,9 @@ import { ColumnBlock, ColumnsBlock } from './ColumnsBlock'
 import { Element, Node, Transforms } from 'slate'
 import { DOMEditor } from 'slate-dom'
 import { useFocused, useReadOnly, useSelected, useSlateSelector, useSlateStatic, type RenderElementProps } from 'slate-react'
-import { Check, Copy, Download, ExternalLink, File, FileArchive, FileAudio, FileCode2, FileImage, FileSpreadsheet, FileText, FileVideo, ImageIcon, Link2, Maximize2, Pencil, Presentation, Unlink, X } from 'lucide-react'
-import Prism from 'prismjs'
+import { Check, Download, ExternalLink, File, FileArchive, FileAudio, FileCode2, FileImage, FileSpreadsheet, FileText, FileVideo, ImageIcon, Link2, Maximize2, Pencil, Presentation, Unlink, X } from 'lucide-react'
 import { SelectMenu } from './SelectMenu'
-import { highlightCode } from '../codeHighlight'
+import { CodeSourcePane } from './CodeSourcePane'
 import 'prismjs/components/prism-markup.js'
 import 'prismjs/components/prism-css.js'
 import 'prismjs/components/prism-javascript.js'
@@ -42,11 +41,12 @@ import 'prismjs/components/prism-scala.js'
 import { BlockFrame } from './BlockHandle'
 import { DiagramBlock } from './DiagramBlock'
 import { MindMapBlock } from './MindMapBlock'
+import { MermaidBlock } from './MermaidBlock'
 import { FormulaBlock } from './FormulaBlock'
 import { VideoBlock } from './VideoBlock'
 import { MediaDownloadMenu, MediaLightbox } from './MediaLightbox'
 import { TableBlock, TableCell, TableRow } from './TableBlock'
-import { getParagraphListMarker, isNativeTextBoundaryBackspace, normalizeLinkUrl } from '../editor'
+import { getParagraphListMarker, normalizeLinkUrl } from '../editor'
 import { getAttachmentPresentation, type AttachmentKind } from '../attachment'
 import type { AttachmentElement, CardElement, ImageElement, ParagraphElement, RichElement } from '../types'
 import { useResolvedResource, useResourceRuntime } from '../resources'
@@ -218,65 +218,23 @@ function AttachmentBlock({ element }: { element: AttachmentElement }) {
 
 function CodeBlock({ element, children }: { element: Extract<RichElement, { type: 'code-block' }>; children: React.ReactNode }) {
   const { t } = useEditorI18n()
-
   const editor = useSlateStatic()
   const readOnly = useReadOnly()
-  const textareaRef = useRef<HTMLTextAreaElement>(null); const highlightRef = useRef<HTMLPreElement>(null)
-  useLayoutEffect(() => {
-    const textarea = textareaRef.current
-    // Slate listens to the native event, not React's synthesized beforeinput.
-    const isolate = (event: Event) => event.stopPropagation()
-    textarea?.addEventListener('beforeinput', isolate)
-    return () => textarea?.removeEventListener('beforeinput', isolate)
-  }, [])
-  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
-  useEffect(() => {
-    if (copyState === 'idle') return
-    const timer = window.setTimeout(() => setCopyState('idle'), 2000)
-    return () => window.clearTimeout(timer)
-  }, [copyState])
-  const pendingSelection = useRef<{ start: number; end: number; direction: 'forward' | 'backward' | 'none'; scrollLeft: number; scrollTop: number } | null>(null)
-  const language = element.language || 'typescript'; const prismLanguage = language === 'html' ? 'markup' : language === 'plaintext' ? 'plain' : language
-  const sourceCode = element.code ?? Node.string(element); const [code, setCode] = useState(sourceCode)
-  const highlighted = useMemo(() => {
-    const grammar = Prism.languages[prismLanguage] || Prism.languages.plain
-    return highlightCode(code, grammar)
-  }, [code, prismLanguage])
-  const resize = () => { const textarea = textareaRef.current; if (!textarea) return; textarea.style.height = 'auto'; textarea.style.height = `${Math.max(58, textarea.scrollHeight)}px` }
-  useLayoutEffect(() => { setCode(sourceCode) }, [sourceCode])
-  useLayoutEffect(() => {
-    resize()
-    const textarea = textareaRef.current; const selection = pendingSelection.current
-    if (!textarea || !selection) return
-    if (document.activeElement === textarea) {
-      textarea.setSelectionRange(Math.min(selection.start, code.length), Math.min(selection.end, code.length), selection.direction)
-      textarea.scrollLeft = selection.scrollLeft; textarea.scrollTop = selection.scrollTop
-    }
-    pendingSelection.current = null
-  }, [code])
-  const updateCode = (value: string, selection?: { start: number; end: number; direction: 'forward' | 'backward' | 'none'; scrollLeft: number; scrollTop: number }) => {
-    if (readOnly) return
-    if (selection) pendingSelection.current = selection
-    setCode(value)
-    Transforms.setNodes(editor, { code: value }, { at: DOMEditor.findPath(editor, element) })
-    requestAnimationFrame(resize)
-  }
-  const handleCodeKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    event.stopPropagation(); const target = event.currentTarget
-    if (event.nativeEvent.isComposing || event.keyCode === 229) return
-    if (isNativeTextBoundaryBackspace(event.key, target.selectionStart, target.selectionEnd)) { event.preventDefault(); return }
-    if (event.key !== 'Tab' || readOnly) return
-    event.preventDefault(); const start = target.selectionStart; const end = target.selectionEnd; const next = `${code.slice(0, start)}  ${code.slice(end)}`
-    updateCode(next, { start: start + 2, end: start + 2, direction: 'none', scrollLeft: target.scrollLeft, scrollTop: target.scrollTop })
-  }
-  const copyCode = async () => {
-    try {
-      await navigator.clipboard.writeText(code)
-      setCopyState('copied')
-    } catch { setCopyState('failed') }
-  }
-  const copyLabel = t(copyState === 'copied' ? 'code.copied' : copyState === 'failed' ? 'code.copyFailed' : 'code.copy')
-  return <><div className="sk-code" contentEditable={false} onMouseDown={event => event.stopPropagation()} onFocus={event => { event.stopPropagation(); DOMEditor.blur(editor); if (editor.selection) Transforms.deselect(editor) }} onBeforeInput={event => event.stopPropagation()} onPointerDown={event => event.stopPropagation()} onPointerUp={event => event.stopPropagation()} onContextMenu={event => event.stopPropagation()}><div className="sk-code-toolbar"><span /><span /><span /><div className="sk-code-actions"><SelectMenu disabled={readOnly} label={t('ui.codeLanguage')} value={language} options={CODE_LANGUAGES.map(([value, label]) => ({ value, label: t(label) }))} onChange={language => { if (!readOnly) Transforms.setNodes(editor, { language }, { at: DOMEditor.findPath(editor, element) }) }} /><button type="button" className={`sk-code-copy is-${copyState}`} aria-label={copyLabel} title={copyLabel} onClick={() => void copyCode()}>{copyState === 'copied' ? <Check size={14} /> : <Copy size={14} />}<span className="sk-code-copy-status" aria-live="polite">{copyLabel}</span></button></div></div><div className="sk-code-body"><pre ref={highlightRef} className={`sk-code-highlight language-${prismLanguage}`} aria-hidden="true"><code dangerouslySetInnerHTML={{ __html: highlighted || ' ' }} /></pre><textarea readOnly={readOnly} ref={textareaRef} className="sk-code-editor" aria-label={t("code.languageLabel", { 0: language })} value={code} rows={1} wrap="off" spellCheck={false} onCompositionStart={event => event.stopPropagation()} onCompositionEnd={event => event.stopPropagation()} onKeyDown={handleCodeKeyDown} onChange={event => { const target = event.currentTarget; updateCode(target.value, { start: target.selectionStart, end: target.selectionEnd, direction: target.selectionDirection, scrollLeft: target.scrollLeft, scrollTop: target.scrollTop }) }} onScroll={event => { if (highlightRef.current) highlightRef.current.style.transform = `translateX(${-event.currentTarget.scrollLeft}px)` }} /></div></div><span className="sk-code-slate-value">{children}</span></>
+  const language = element.language || 'typescript'
+  return <>
+    <CodeSourcePane
+      source={element.code ?? Node.string(element)}
+      language={language}
+      onChange={code => Transforms.setNodes(editor, { code }, { at: DOMEditor.findPath(editor, element) })}
+      toolbar={<SelectMenu disabled={readOnly} label={t('ui.codeLanguage')} value={language}
+        options={CODE_LANGUAGES.map(([value, label]) => ({ value, label: t(label) }))}
+        onChange={language => {
+          if (!readOnly) Transforms.setNodes(editor, { language }, { at: DOMEditor.findPath(editor, element) })
+        }}
+      />}
+    />
+    <span className="sk-code-slate-value">{children}</span>
+  </>
 }
 
 function LinkInline({ attributes, element, children }: { attributes: Record<string, unknown>; element: Extract<RichElement, { type: 'link' }>; children: React.ReactNode }) {
@@ -321,10 +279,11 @@ export function ElementRenderer(props: RenderElementProps & { placeholder?: stri
     case 'attachment': body = <AttachmentBlock element={element} />; break
     case 'card': body = <CardBlock element={element}>{children}</CardBlock>; break
     case 'flowchart': body = <DiagramBlock element={element} />; break
+    case 'mermaid': body = <MermaidBlock element={element} />; break
     case 'mindmap': body = <MindMapBlock element={element} />; break
     default: body = <p>{children}</p>
   }
-  return <BlockFrame attributes={attributes} element={element}>{body}{['image', 'video', 'attachment', 'divider', 'formula', 'flowchart', 'mindmap'].includes(element.type) && <span style={{ position: 'absolute', width: 0, height: 0, opacity: 0, pointerEvents: 'none' }}>{children}</span>}</BlockFrame>
+  return <BlockFrame attributes={attributes} element={element}>{body}{['image', 'video', 'attachment', 'divider', 'formula', 'flowchart', 'mindmap', 'mermaid'].includes(element.type) && <span style={{ position: 'absolute', width: 0, height: 0, opacity: 0, pointerEvents: 'none' }}>{children}</span>}</BlockFrame>
 }
 
 export function LeafRenderer({ attributes, children, leaf }: { attributes: Record<string, unknown>; children: React.ReactNode; leaf: Record<string, unknown> }) {

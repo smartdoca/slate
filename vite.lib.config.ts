@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import dts from 'vite-plugin-dts'
 
-const externalPackages = ['katex', 'react', 'react-dom', 'slate', 'slate-dom', 'slate-history', 'slate-react', 'lucide-react', 'prismjs', '@antv/x6', 'leafer-ui', 'yjs', 'y-protocols', 'y-indexeddb']
+const externalPackages = ['katex', 'react', 'react-dom', 'slate', 'slate-dom', 'slate-history', 'slate-react', 'lucide-react', 'prismjs', 'mermaid', '@dagrejs/dagre', '@antv/x6', 'leafer-ui', 'yjs', 'y-protocols', 'y-indexeddb']
 
 export default defineConfig({
   plugins: [react(), dts({ include: ['src'], exclude: ['src/**/*.test.ts', 'src/**/*.test.tsx'] })],

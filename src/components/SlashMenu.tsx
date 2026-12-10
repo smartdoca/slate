@@ -7,6 +7,7 @@ import { useSlate } from 'slate-react'
 import { ChevronRight } from 'lucide-react'
 import { createId } from '../data'
 import { createDiagramDraft } from '../diagramDraft'
+import { createMermaidBlock } from '../mermaidBlock'
 import { createTable } from '../table'
 import { emptyText, insertBlock, toggleBlock } from '../editor'
 import type { BlockType, RichElement } from '../types'
@@ -54,6 +55,7 @@ export function SlashMenu() {
     ...([2, 3, 4] as const).map(count => ({ title: t('columns.count', { 0: count }), hint: t('columns.hint'), kind: 'columns' as BlockType, keywords: 'columns 分列', run: () => insert(createColumnsBlock(count)) })),
     { title: allowed('video') ? t('media.imageVideo') : t('ui.image'), hint: t('media.hint'), kind: 'image', keywords: 'image video 图片 视频 svg', run: () => pickFile(allowed('video') ? MEDIA_FILE_ACCEPT : IMAGE_FILE_ACCEPT, file => { deleteTrigger(); setQuery(null); void resources.upload(fileResourceKind(file), file, node => insertBlock(editor, node)) }) },
     { title: t('flowchart'), hint: t('flowchartHint'), kind: 'flowchart', keywords: 'flow 流程图', run: () => insert(diagram('flowchart')) },
+    { title: t('mermaid.title'), hint: t('mermaid.hint'), kind: 'mermaid', keywords: 'mermaid diagram 文本绘图 流程图', run: () => insert(createMermaidBlock()) },
     { title: t('mindmap'), hint: t('mindmapHint'), kind: 'mindmap', keywords: 'mind map 思维导图', run: () => insert(diagram('mindmap')) },
     { title: t('card'), hint: t('cardHint'), kind: 'card', keywords: 'card 卡片', run: () => insert({ type: 'card', id: createId(), color: '#eef6ff', icon: '💡', children: [{ type: 'paragraph', id: createId(), children: emptyText() }] }) },
     { title: t('attachment'), hint: t('attachmentHint'), kind: 'attachment', keywords: 'file attachment 附件', run: () => pickFile('*/*', file => { deleteTrigger(); setQuery(null); void resources.upload('attachment', file, node => insertBlock(editor, node)) }) },

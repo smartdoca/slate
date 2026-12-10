@@ -2,6 +2,8 @@ import { useDiagramDisplayUrl, useEditorColor } from '../appearance'
 import { useMediaPreview } from '../mediaPreview'
 import { EMPTY_DIAGRAM_PREVIEW } from '../diagramDraft'
 import { useDiagramDraft } from './useDiagramDraft'
+import { MermaidImportDialog } from './MermaidImportDialog'
+import type { readMermaidFlowchart } from '../mermaidFlowchart'
 import { useEditorI18n, translate, zhCN } from '../i18n'
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
@@ -617,6 +619,44 @@ function X6Editor({ element, close, commit }: { element: FlowchartElement; close
     current.resetSelection(added); canvas.focus({ preventScroll: true }); setSelected({ kind: 'node', id: added.id }); refresh()
   }
 
+  const [mermaidImportOpen, setMermaidImportOpen] = useState(false)
+  const insertMermaid = (chart: Awaited<ReturnType<typeof readMermaidFlowchart>>) => {
+    const graph = graphRef.current
+    const canvas = canvasRef.current
+    if (!graph || !canvas) throw new Error(t('mermaid.importError'))
+    const position = insertionPosition(graph, canvas, chart)
+    const ids = new Map(chart.nodes.map(node => [node.id, createId()]))
+    const shapeMap: Record<string, DiagramNodeType> = {
+      diamond: 'decision', circle: 'circle', doublecircle: 'circle', stadium: 'terminator',
+      roundedRect: 'terminator', round: 'terminator', cylinder: 'database', hexagon: 'hexagon',
+      leanRight: 'data', leanLeft: 'data', subroutine: 'subprocess', document: 'document',
+    }
+    const nodes = [...chart.nodes].sort((a, b) => Number(Boolean(b.isGroup)) - Number(Boolean(a.isGroup))).map(node => {
+      const shape = node.isGroup ? 'group' : shapeMap[node.shape || ''] || 'process'
+      return makeNode(shape, node.x + position.x, node.y + position.y, {
+        id: ids.get(node.id)!, parentId: node.parentId ? ids.get(node.parentId) : undefined,
+        label: node.label, width: node.width, height: node.height,
+      }, t)
+    })
+    const marker = (kind?: string): DiagramMarker => kind === 'arrow_circle' ? 'circle' : !kind || kind === 'none' ? 'none' : 'classic'
+    const edges = chart.edges.map(edge => makeEdge({
+      id: createId(),
+      source: ids.get(edge.start)!, target: ids.get(edge.end)!,
+      label: edge.label, sourceArrow: marker(edge.arrowTypeStart), targetArrow: marker(edge.arrowTypeEnd),
+      lineType: 'smoothstep', lineStyle: edge.pattern === 'dotted' ? 'dotted' : 'solid',
+      thickness: edge.pattern === 'thick' ? 3 : undefined,
+    }))
+    const added: Cell[] = []
+    graph.batchUpdate('insert-mermaid', () => {
+      nodes.forEach(node => added.push(graph.addNode(node)))
+      edges.forEach(edge => added.push(graph.addEdge(edge)))
+    })
+    graph.resetSelection(added)
+    setSelected(null)
+    refresh()
+    fitCanvas(graph)
+  }
+
   const insertTemplate = (type: DiagramTemplate) => {
     const current = graphRef.current, canvas = canvasRef.current
     if (!current || !canvas) return
@@ -881,7 +921,8 @@ function X6Editor({ element, close, commit }: { element: FlowchartElement; close
       onClick={event => { if (event.detail === 0) setQuickMenu({ direction, x: Math.min(point.x + 12, window.innerWidth - 185), y: Math.max(105, Math.min(point.y, window.innerHeight - 190)) }) }}
     ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 23V10H3L12 1L21 10H15V23Z" /></svg></button>
   }) : null
-  return <DiagramWorkspace graph={graph} node={node} edge={edge} nodeData={nodeData} edgeData={edgeData} defaultNode={defaultNode} edgeDefaults={edgeDefaults} revision={revision} zoom={zoomPercent} settings={settings} changeSettings={changeSettings} shapes={shapes} presets={STYLE_PRESETS} addShape={(type, preset, connect) => { if (connect && node) quickConnect('right', { ...preset, shape: type, label: '' }); else addShape(type, undefined, preset) }} insertTemplate={insertTemplate} updateNode={updateNode} updateEdge={updateEdge} changeEdgeDefaults={patch => setEdgeDefaults(value => ({ ...value, ...patch }))} command={runCommand} save={save} close={close} saving={saving} error={saveError} dirty={settingsDirty || Boolean(graph?.canUndo())} pan={pan} setPan={setPan}>
+  return <DiagramWorkspace graph={graph} node={node} edge={edge} nodeData={nodeData} edgeData={edgeData} defaultNode={defaultNode} edgeDefaults={edgeDefaults} revision={revision} zoom={zoomPercent} settings={settings} changeSettings={changeSettings} shapes={shapes} presets={STYLE_PRESETS} addShape={(type, preset, connect) => { if (connect && node) quickConnect('right', { ...preset, shape: type, label: '' }); else addShape(type, undefined, preset) }} openMermaidImport={() => setMermaidImportOpen(true)} insertTemplate={insertTemplate} updateNode={updateNode} updateEdge={updateEdge} changeEdgeDefaults={patch => setEdgeDefaults(value => ({ ...value, ...patch }))} command={runCommand} save={save} close={close} saving={saving} error={saveError} dirty={settingsDirty || Boolean(graph?.canUndo())} pan={pan} setPan={setPan}>
+    {mermaidImportOpen && <MermaidImportDialog insert={insertMermaid} close={() => setMermaidImportOpen(false)} />}
     <div className={`sk-x6-stage ${pan ? 'is-pan-tool' : ''}`} style={{ background: settings.pageView ? '#ececec' : settings.backgroundColor }} onDragOver={event => { event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = 'copy' }} onDrop={onDrop}>
       <div ref={paperRef} data-page-x={pageBounds.x} data-page-y={pageBounds.y} className={`sk-draw-paper ${settings.grid ? 'has-grid' : ''}`} hidden={!settings.pageView} style={paperStyle} />
       <div ref={canvasRef} className={`sk-x6-canvas ${pan ? 'is-pan-tool' : ''}`} tabIndex={0} onMouseDownCapture={handleCanvasMouseDown} onMouseDown={() => canvasRef.current?.focus({ preventScroll: true })}

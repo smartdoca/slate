@@ -10,6 +10,7 @@ import { useReadOnly, useSlateStatic } from 'slate-react'
 import { Sigma, AlignCenter, AlignLeft, AlignRight, ArrowDownCircle, ArrowUpCircle, ChevronRight, Copy, FileText, GripVertical, Image as ImageIcon, List, ListOrdered, Network, Pilcrow, Plus, Quote, SquareCode, Table2, Trash2 } from 'lucide-react'
 import { createId } from '../data'
 import { createDiagramDraft } from '../diagramDraft'
+import { createMermaidBlock } from '../mermaidBlock'
 import { createTable as createTableModel } from '../table'
 import { getBlockDropDestination } from '../editor'
 import { useBlockSelection } from '../blockSelection'
@@ -174,6 +175,7 @@ export function BlockFrame({ element, children, attributes }: { element: RichEle
         {allowed('divider') && <button onMouseDown={e => { e.preventDefault(); replaceCurrent({ type: 'divider', id: createId(), children: [{ text: '' }] }) }}><BlockTypeIcon type="divider" size={17} /><span><b>{t("ui.divider")}</b><small>{t("ui.separateContent")}</small></span></button>}
         {allowed('attachment') && <button onMouseDown={e => { e.preventDefault(); pickAttachment(replaceCurrent) }}><BlockTypeIcon type="attachment" size={17} /><span><b>{t("ui.attachment")}</b><small>{t("ui.uploadAnyFile")}</small></span></button>}
         {allowed('flowchart') && <button onMouseDown={e => { e.preventDefault(); replaceCurrent(createDiagram('flowchart')) }}><BlockTypeIcon type="flowchart" size={17} /><span><b>{t("ui.flowchart")}</b><small>{t("ui.openDiagramEditor")}</small></span></button>}
+        {allowed('mermaid') && <button onMouseDown={e => { e.preventDefault(); replaceCurrent(createMermaidBlock()) }}><BlockTypeIcon type="mermaid" size={17} /><span><b>{t('mermaid.title')}</b><small>{t('mermaid.hint')}</small></span></button>}
         {allowed('mindmap') && <button onMouseDown={e => { e.preventDefault(); replaceCurrent(createDiagram('mindmap')) }}><BlockTypeIcon type="mindmap" size={17} /><span><b>{t("ui.mindMap")}</b><small>{t("ui.openDiagramEditor")}</small></span></button>}
         {!isNestedBlock && allowed('columns') && <InsertSubmenu label={t('columns.title')} icon={<BlockTypeIcon type="columns" size={17} />}>{([2, 3, 4] as const).map(count => <button key={count} onMouseDown={e => { e.preventDefault(); replaceCurrent(createColumnsBlock(count)) }}>{t('columns.count', { 0: count })}</button>)}</InsertSubmenu>}
         {allowed('formula') && <button onMouseDown={e => { e.preventDefault(); replaceCurrent({ type: 'formula', id: createId(), source: '', children: [{ text: '' }] }) }}><BlockTypeIcon type="formula" size={17} /><span><b>{t('formula.title')}</b><small>{t('formula.hint')}</small></span></button>}
@@ -209,6 +211,7 @@ export function BlockFrame({ element, children, attributes }: { element: RichEle
     </>
     if (element.type === 'columns') return <><button aria-pressed={Boolean(element.showDividers)} onMouseDown={e => { e.preventDefault(); update({ showDividers: !element.showDividers }) }}>{t('columns.dividers')}</button><div className="sk-context-title"><Table2 size={17} /><span><b>{t('columns.title')}</b><small>{t('columns.hint')}</small></span></div></>
     if (element.type === 'code-block') return <div className="sk-context-title"><SquareCode size={17} /><span><b>{t("ui.codeBlock")}</b><small>{t("ui.chooseALanguageAboveTheCode")}</small></span></div>
+    if (element.type === 'mermaid') return <div className="sk-context-title"><BlockTypeIcon type="mermaid" size={17} /><span><b>{t('mermaid.title')}</b><small>{t('mermaid.hint')}</small></span></div>
     if (element.type === 'flowchart' || element.type === 'mindmap') return <div className="sk-context-title"><Network size={17} /><span><b>{element.type === 'flowchart' ? t("ui.flowchart") : t("ui.mindMap")}</b><small>{t("ui.hoverOverThePreviewToEdit")}</small></span></div>
     if (element.type === 'video') return <div className="sk-context-title"><ImageIcon size={17} /><span><b>{t('media.video')}</b><small>{element.name}</small></span></div>
     if (element.type === 'attachment') return <div className="sk-context-title"><FileText size={17} /><span><b>{t("ui.attachment")}</b><small>{element.name}</small></span></div>
@@ -225,6 +228,7 @@ export function BlockFrame({ element, children, attributes }: { element: RichEle
     {allowed('attachment') && <button onMouseDown={e => { e.preventDefault(); pickAttachment(node => insertNode(node, after)) }}><BlockTypeIcon type="attachment" size={15} /> {t("ui.attachment")}</button>}
     {!isNestedBlock && allowed('table') && <TablePickerPopover className="sk-create-table-trigger" onSelect={(rows, columns) => insertNode(createTable(rows, columns), after)}><BlockTypeIcon type="table" size={15} /> {t("ui.table")}<ChevronRight className="sk-menu-chevron" size={14} /></TablePickerPopover>}
     {allowed('flowchart') && <button onMouseDown={e => { e.preventDefault(); insertNode(createDiagram('flowchart'), after) }}><BlockTypeIcon type="flowchart" size={15} /> {t("ui.flowchart")}</button>}
+    {allowed('mermaid') && <button onMouseDown={e => { e.preventDefault(); insertNode(createMermaidBlock(), after) }}><BlockTypeIcon type="mermaid" size={15} /> {t('mermaid.title')}</button>}
     {allowed('mindmap') && <button onMouseDown={e => { e.preventDefault(); insertNode(createDiagram('mindmap'), after) }}><BlockTypeIcon type="mindmap" size={15} /> {t("ui.mindMap")}</button>}
     {allowed('card') && <button onMouseDown={e => { e.preventDefault(); insertNode({ type: 'card', id: createId(), color: '#eef6ff', icon: '💡', children: [{ type: 'paragraph', id: createId(), children: [{ text: '' }] }] }, after) }}><BlockTypeIcon type="card" size={15} /> {t("ui.card")}</button>}
     {allowed('formula') && <button onMouseDown={e => { e.preventDefault(); insertNode({ type: 'formula', id: createId(), source: '', children: [{ text: '' }] }, after) }}><BlockTypeIcon type="formula" size={15} /> {t('formula.title')}</button>}

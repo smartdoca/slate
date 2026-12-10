@@ -77,3 +77,9 @@ Other entry points:
 | `@smartdoca/slate/codec` | Codec and schema identifiers. |
 | `@smartdoca/slate/katex` | Formula rendering. |
 | `@smartdoca/slate/languages` | Syntax highlighting languages. |
+
+## Mermaid charts
+
+Insert a Mermaid chart from the add menu, slash menu or `commands.insertMermaid()`. Each chart opens as an image. Its local view switch exposes code, split and chart views. The `code` field stores the source and uses the same collaborative text path as code blocks. Source copy, image copy, PNG/SVG download and the generated gallery item are available in the relevant views.
+
+The native flowchart editor toolbar imports `flowchart LR` and `graph LR` source as an additions-only operation in the current draft. Its nodes, labels and connections remain editable with the native drawing tools.
