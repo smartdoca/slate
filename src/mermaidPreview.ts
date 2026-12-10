@@ -2,7 +2,8 @@ let nextRenderId = 0
 
 export async function createMermaidPreview(code: string) {
   if (typeof code !== 'string' || !code.trim()) throw new Error('Empty Mermaid source')
-  const { default: mermaid } = await import('mermaid')
+  // Keep the chart render options local to the editors that use this distribution.
+  const { default: mermaid } = await import('mermaid/dist/mermaid.esm.min.mjs')
   mermaid.initialize({
     startOnLoad: false,
     securityLevel: 'strict',
