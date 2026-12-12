@@ -80,6 +80,6 @@ Other entry points:
 
 ## Mermaid charts
 
-Insert a Mermaid chart from the add menu, slash menu or `commands.insertMermaid()`. Each chart opens as an image. Its local view switch exposes code, split and chart views. The `code` field stores the source and uses the same collaborative text path as code blocks. Source copy, image copy, PNG/SVG download and the generated gallery item are available in the relevant views.
+Insert a blank Mermaid chart from the add menu, slash menu or `commands.insertMermaid()`. In the frame's upper-right corner, switch between code, split and chart views. The `code` field stores the source and uses the same collaborative text path as code blocks. Right-click a rendered chart to copy its image or download its SVG, and click the chart to open the image viewer.
 
 The native flowchart editor toolbar imports `flowchart LR` and `graph LR` source as an additions-only operation in the current draft. Its nodes, labels and connections remain editable with the native drawing tools.
