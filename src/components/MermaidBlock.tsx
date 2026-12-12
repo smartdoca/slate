@@ -1,40 +1,48 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
-import { AppWindow, Code, Columns2, Copy, ImageIcon, Maximize2 } from 'lucide-react'
+import { AppWindow, Code, Columns2, ImageIcon } from 'lucide-react'
 import { Transforms } from 'slate'
 import { DOMEditor } from 'slate-dom'
 import { useReadOnly, useSelected, useSlateStatic } from 'slate-react'
+import { useEditorColor } from '../appearance'
 import { useEditorI18n } from '../i18n'
 import { isSelectedElement, shouldOpenMediaPreview } from '../media'
 import { useMediaPreview } from '../mediaPreview'
 import { createMermaidPreview } from '../mermaidPreview'
 import type { MermaidElement } from '../types'
 import { CodeSourcePane } from './CodeSourcePane'
-import { copyImage, downloadImage, downloadImageAsPng, MediaLightbox } from './MediaLightbox'
+import { MediaDownloadMenu, MediaLightbox } from './MediaLightbox'
 
 const views = [
   { key: 'code', label: 'mermaid.viewCode', Icon: Code },
   { key: 'split', label: 'mermaid.viewSplit', Icon: Columns2 },
   { key: 'diagram', label: 'mermaid.viewDiagram', Icon: ImageIcon },
 ] as const
+const minimumPreviewScale = 0.75
+const widePreviewThreshold = 720
+const widePreviewAspectRatio = 2.4
 type MermaidView = (typeof views)[number]['key']
-type Preview = Awaited<ReturnType<typeof createMermaidPreview>> & { code: string }
+type Preview = Awaited<ReturnType<typeof createMermaidPreview>> & { code: string; colorMode: 'light' | 'dark' }
 
 export function MermaidBlock({ element }: { element: MermaidElement }) {
   const { t } = useEditorI18n()
+  const colorMode = useEditorColor()
   const editor = useSlateStatic()
   const readOnly = useReadOnly()
   const selected = useSelected()
   const [view, setView] = useState<MermaidView>('diagram')
   const [preview, setPreview] = useState<Preview>()
-  const [failure, setFailure] = useState<{ code: string; message: string }>()
+  const [failure, setFailure] = useState<Pick<Preview, 'code' | 'colorMode'> & { message: string }>()
   const [viewing, setViewing] = useState(false)
-  const [imageActionFailed, setImageActionFailed] = useState(false)
+  const [downloadMenu, setDownloadMenu] = useState<{ x: number; y: number; src: string } | null>(null)
   const previewOnClick = useRef(false)
   const code = typeof element.code === 'string' ? element.code : ''
   const hasSource = code.trim().length > 0
   const showDiagram = view !== 'code'
-  const current = preview?.code === code ? preview : undefined
-  const failed = failure?.code === code ? failure : undefined
+  const visiblePreview = hasSource && preview?.colorMode === colorMode ? preview : undefined
+  const previewWidth = visiblePreview?.width ?? 0
+  const widePreview = previewWidth > Math.max(widePreviewThreshold, (visiblePreview?.height ?? 0) * widePreviewAspectRatio)
+  const current = visiblePreview?.code === code ? visiblePreview : undefined
+  const failed = failure?.code === code && failure.colorMode === colorMode ? failure : undefined
   const pending = showDiagram && hasSource && !current && !failed
   const openPreview = useMediaPreview(element, current ?? { src: '' }, () => setViewing(true))
 
@@ -42,23 +50,24 @@ export function MermaidBlock({ element }: { element: MermaidElement }) {
     if (!showDiagram || !hasSource || current) return
     let cancelled = false
     const timer = window.setTimeout(() => {
-      void createMermaidPreview(code).then(result => {
+      void createMermaidPreview(code, colorMode).then(result => {
         if (cancelled) return
-        setPreview({ ...result, code })
+        setPreview({ ...result, code, colorMode })
         setFailure(undefined)
       }, (error: unknown) => {
         if (cancelled) return
         const message = error instanceof Error ? error.message.slice(0, 350) : ''
-        setFailure({ code, message })
+        setFailure({ code, colorMode, message })
       })
     }, 140)
     return () => {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [code, current, hasSource, showDiagram])
+  }, [code, colorMode, current, hasSource, showDiagram])
 
   const selectDiagram = (event: MouseEvent) => {
+    if (event.button !== 0) return
     previewOnClick.current = readOnly || selected || isSelectedElement(editor, element)
     event.preventDefault()
     if (!readOnly) {
@@ -66,31 +75,33 @@ export function MermaidBlock({ element }: { element: MermaidElement }) {
       DOMEditor.focus(editor)
     }
   }
-  const runImageAction = (action: (url: string) => Promise<void>) => {
-    if (!current) return
-    void action(current.src).then(() => setImageActionFailed(false), () => setImageActionFailed(true))
-  }
-  const visiblePreview = hasSource ? preview : undefined
-
   return <div className="sk-mermaid" data-view={view} contentEditable={false}>
     <div className="sk-mermaid-views" role="group" aria-label={t('mermaid.views')}>
       {views.map(({ key, label, Icon }) => <button key={key} type="button" aria-label={t(label)} title={t(label)} aria-pressed={view === key}
-        onMouseDown={event => event.preventDefault()} onClick={() => setView(key)}>
+        onMouseDown={event => event.preventDefault()} onClick={() => { setDownloadMenu(null); setView(key) }}>
         <Icon size={15} aria-hidden="true" />
       </button>)}
     </div>
     <div className="sk-mermaid-panes">
-      {view !== 'diagram' && <CodeSourcePane key="source" source={code} language="Mermaid"
+      {view !== 'diagram' && <CodeSourcePane key="source" source={code} language="Mermaid" presentation="plain"
         onChange={next => Transforms.setNodes(editor, { code: next }, { at: DOMEditor.findPath(editor, element) })}
       />}
       {showDiagram && <figure className="sk-mermaid-figure" aria-busy={pending || undefined}>
-        {visiblePreview ? <button type="button" className="sk-mermaid-preview" aria-label={t('ui.preview')} disabled={!current}
-          onMouseDown={selectDiagram}
-          onClick={event => {
-            if (current && (event.detail === 0 || shouldOpenMediaPreview(readOnly, previewOnClick.current, event))) openPreview()
-          }}>
-          <img src={visiblePreview.src} alt={t('mermaid.title')} draggable={false} />
-        </button> : <div className="sk-mermaid-status">
+        {visiblePreview ? <div className="sk-mermaid-scroll">
+          <button type="button" className="sk-mermaid-preview" aria-label={t('ui.preview')} disabled={!current}
+            style={widePreview ? { minWidth: Math.ceil(previewWidth * minimumPreviewScale) } : undefined}
+            onMouseDown={selectDiagram}
+            onContextMenu={event => {
+              if (!current) return
+              event.preventDefault()
+              setDownloadMenu({ x: event.clientX, y: event.clientY, src: current.src })
+            }}
+            onClick={event => {
+              if (current && (event.detail === 0 || shouldOpenMediaPreview(readOnly, previewOnClick.current, event))) openPreview()
+            }}>
+            <img src={visiblePreview.src} alt={t('mermaid.title')} draggable={false} />
+          </button>
+        </div> : <div className="sk-mermaid-status">
           <AppWindow size={18} aria-hidden="true" />
           {t(!hasSource ? 'mermaid.empty' : failed ? 'mermaid.invalid' : 'ui.generatingPreview')}
         </div>}
@@ -98,15 +109,10 @@ export function MermaidBlock({ element }: { element: MermaidElement }) {
           {visiblePreview && <span>{t('mermaid.stale')}</span>}
           {failed.message && <span>{failed.message}</span>}
         </div>}
-        {current && <div className="sk-mermaid-image-actions" role="group" aria-label={t('mermaid.imageActions')}>
-          <button type="button" title={t('ui.preview')} aria-label={t('ui.preview')} onClick={openPreview}><Maximize2 size={15} /></button>
-          <button type="button" title={t('ui.copyImage')} aria-label={t('ui.copyImage')} onClick={() => runImageAction(copyImage)}><Copy size={15} /></button>
-          <button type="button" title={t('mermaid.downloadPng')} aria-label={t('mermaid.downloadPng')} onClick={() => runImageAction(url => downloadImageAsPng(url, 'mermaid.png'))}>PNG</button>
-          <button type="button" title={t('mermaid.downloadSvg')} aria-label={t('mermaid.downloadSvg')} onClick={() => downloadImage(current.src, 'mermaid.svg')}>SVG</button>
-        </div>}
-        {imageActionFailed && <div className="sk-mermaid-feedback" role="status">{t('mermaid.imageError')}</div>}
       </figure>}
     </div>
+    {showDiagram && current && downloadMenu?.src === current.src && <MediaDownloadMenu src={current.src}
+      downloadName="mermaid.svg" position={downloadMenu} close={() => setDownloadMenu(null)} />}
     {viewing && current && <MediaLightbox src={current.src} alt={t('mermaid.title')} downloadName="mermaid.svg" close={() => setViewing(false)} />}
   </div>
 }

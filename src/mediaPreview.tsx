@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import { Editor, Element } from 'slate'
 import { useSlateStatic } from 'slate-react'
+import { useEditorColor } from './appearance'
 import { useEditorI18n } from './i18n'
 import { useResourceRuntime } from './resources'
 import type { DiagramElement, ImageElement, MediaPreviewEvent, MediaPreviewItem, MermaidElement, RichEditor } from './types'
@@ -14,6 +15,7 @@ const MediaPreviewContext = createContext<{
 
 export function MediaPreviewProvider({ editor, onPreview, children }: { editor: RichEditor; onPreview?: (event: MediaPreviewEvent) => void; children: ReactNode }) {
   const runtime = useResourceRuntime(), { t } = useEditorI18n()
+  const colorMode = useEditorColor()
   // Keys are immutable Slate nodes. Editing a diagram cannot reuse an old projection.
   const projections = useRef(new WeakMap<MediaElement, Projection>())
   const register = useCallback((element: MediaElement, projection: Projection) => {
@@ -49,7 +51,7 @@ export function MediaPreviewProvider({ editor, onPreview, children }: { editor: 
             if (projection?.src) return projection.src
             if (media.type === 'mermaid') {
               const { createMermaidPreview } = await import('./mermaidPreview')
-              return (await createMermaidPreview(media.code)).src
+              return (await createMermaidPreview(media.code, colorMode)).src
             }
             if (media.type === 'flowchart') {
               const { createFlowchartPreview } = await import('./components/DiagramBlock')
@@ -71,7 +73,7 @@ export function MediaPreviewProvider({ editor, onPreview, children }: { editor: 
     // Upload placeholders never enter the host's gallery.
     if (index >= 0) onPreview({ currentId: element.id, index, items })
     return true
-  }, [editor, onPreview, runtime, t])
+  }, [colorMode, editor, onPreview, runtime, t])
   const value = useMemo(() => ({ register, open }), [register, open])
   return <MediaPreviewContext.Provider value={value}>{children}</MediaPreviewContext.Provider>
 }
