@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { AppWindow, Code, Columns2, ImageIcon } from 'lucide-react'
 import { Transforms } from 'slate'
 import { DOMEditor } from 'slate-dom'
@@ -39,15 +39,22 @@ export function MermaidBlock({ element }: { element: MermaidElement }) {
   const hasSource = code.trim().length > 0
   const showDiagram = view !== 'code'
   const visiblePreview = hasSource && preview?.colorMode === colorMode ? preview : undefined
-  const previewWidth = visiblePreview?.width ?? 0
-  const widePreview = previewWidth > Math.max(widePreviewThreshold, (visiblePreview?.height ?? 0) * widePreviewAspectRatio)
+  const previewWidth = hasSource ? Math.ceil(preview?.width ?? 0) : 0
+  const previewHeight = hasSource ? Math.ceil(preview?.height ?? 0) : 0
+  const minimumWidth = previewWidth > Math.max(widePreviewThreshold, previewHeight * widePreviewAspectRatio)
+    ? Math.ceil(previewWidth * minimumPreviewScale)
+    : undefined
+  const frameSize = previewWidth && previewHeight ? {
+    '--sk-mermaid-fitted-height': `${100 * previewHeight / previewWidth}cqi`,
+    '--sk-mermaid-min-chart-height': `${(minimumWidth ?? 0) * previewHeight / previewWidth}px`,
+  } as CSSProperties : undefined
   const current = visiblePreview?.code === code ? visiblePreview : undefined
   const failed = failure?.code === code && failure.colorMode === colorMode ? failure : undefined
   const pending = showDiagram && hasSource && !current && !failed
   const openPreview = useMediaPreview(element, current ?? { src: '' }, () => setViewing(true))
 
   useEffect(() => {
-    if (!showDiagram || !hasSource || current) return
+    if (!hasSource || current) return
     let cancelled = false
     const timer = window.setTimeout(() => {
       void createMermaidPreview(code, colorMode).then(result => {
@@ -64,7 +71,7 @@ export function MermaidBlock({ element }: { element: MermaidElement }) {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [code, colorMode, current, hasSource, showDiagram])
+  }, [code, colorMode, current, hasSource])
 
   const selectDiagram = (event: MouseEvent) => {
     if (event.button !== 0) return
@@ -76,7 +83,7 @@ export function MermaidBlock({ element }: { element: MermaidElement }) {
     }
   }
   return <div className="sk-mermaid" data-view={view} contentEditable={false}>
-    <div className="sk-mermaid-panes">
+    <div className="sk-mermaid-panes" style={frameSize}>
       <div className="sk-mermaid-views" role="group" aria-label={t('mermaid.views')}>
         {views.map(({ key, label, Icon }) => <button key={key} type="button" aria-label={t(label)} title={t(label)} aria-pressed={view === key}
           onMouseDown={event => event.preventDefault()} onClick={() => { setDownloadMenu(null); setView(key) }}>
@@ -89,7 +96,7 @@ export function MermaidBlock({ element }: { element: MermaidElement }) {
       {showDiagram && <figure className="sk-mermaid-figure" aria-busy={pending || undefined}>
         {visiblePreview ? <div className="sk-mermaid-scroll">
           <button type="button" className="sk-mermaid-preview" aria-label={t('ui.preview')} disabled={!current}
-            style={widePreview ? { minWidth: Math.ceil(previewWidth * minimumPreviewScale) } : undefined}
+            style={{ minWidth: minimumWidth }}
             onMouseDown={selectDiagram}
             onContextMenu={event => {
               if (!current) return

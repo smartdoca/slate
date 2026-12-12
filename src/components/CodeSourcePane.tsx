@@ -59,11 +59,13 @@ export function CodeSourcePane({ source, language, onChange, toolbar, presentati
   const resize = () => {
     const textarea = textareaRef.current
     if (!textarea) return
-    const { scrollLeft, scrollTop } = textarea
-    textarea.style.height = 'auto'
-    textarea.style.height = `${Math.max(58, textarea.scrollHeight)}px`
-    textarea.scrollLeft = scrollLeft
-    textarea.scrollTop = scrollTop
+    if (!plain) {
+      const { scrollLeft, scrollTop } = textarea
+      textarea.style.height = 'auto'
+      textarea.style.height = `${Math.max(58, textarea.scrollHeight)}px`
+      textarea.scrollLeft = scrollLeft
+      textarea.scrollTop = scrollTop
+    }
     syncScroll(textarea)
   }
   useLayoutEffect(() => { setCode(source) }, [source])
