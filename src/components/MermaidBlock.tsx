@@ -76,13 +76,13 @@ export function MermaidBlock({ element }: { element: MermaidElement }) {
     }
   }
   return <div className="sk-mermaid" data-view={view} contentEditable={false}>
-    <div className="sk-mermaid-views" role="group" aria-label={t('mermaid.views')}>
-      {views.map(({ key, label, Icon }) => <button key={key} type="button" aria-label={t(label)} title={t(label)} aria-pressed={view === key}
-        onMouseDown={event => event.preventDefault()} onClick={() => { setDownloadMenu(null); setView(key) }}>
-        <Icon size={15} aria-hidden="true" />
-      </button>)}
-    </div>
     <div className="sk-mermaid-panes">
+      <div className="sk-mermaid-views" role="group" aria-label={t('mermaid.views')}>
+        {views.map(({ key, label, Icon }) => <button key={key} type="button" aria-label={t(label)} title={t(label)} aria-pressed={view === key}
+          onMouseDown={event => event.preventDefault()} onClick={() => { setDownloadMenu(null); setView(key) }}>
+          <Icon size={15} aria-hidden="true" />
+        </button>)}
+      </div>
       {view !== 'diagram' && <CodeSourcePane key="source" source={code} language="Mermaid" presentation="plain"
         onChange={next => Transforms.setNodes(editor, { code: next }, { at: DOMEditor.findPath(editor, element) })}
       />}
