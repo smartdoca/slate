@@ -16,22 +16,27 @@ type Selection = {
   scrollTop: number
 }
 
-export function CodeSourcePane({ source, language, onChange, toolbar }: {
+export function CodeSourcePane({ source, language, onChange, toolbar, presentation = 'highlighted' }: {
   source: string
   language: string
   onChange(code: string): void
   toolbar?: ReactNode
+  presentation?: 'highlighted' | 'plain'
 }) {
   const { t } = useEditorI18n()
   const editor = useSlateStatic()
   const readOnly = useReadOnly()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const highlightRef = useRef<HTMLPreElement>(null)
+  const lineNumbersRef = useRef<HTMLPreElement>(null)
   const pendingSelection = useRef<Selection | null>(null)
   const [code, setCode] = useState(source)
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const plain = presentation === 'plain'
   const prismLanguage = language === 'html' ? 'markup' : language === 'plaintext' ? 'plain' : language
-  const highlighted = useMemo(() => highlightCode(code, Prism.languages[prismLanguage] || Prism.languages.plain), [code, prismLanguage])
+  const highlighted = useMemo(() => plain ? '' : highlightCode(code, Prism.languages[prismLanguage] || Prism.languages.plain), [code, plain, prismLanguage])
+  const lineCount = plain ? code.split(/\r\n|\r|\n/).length : 0
+  const lineNumbers = useMemo(() => Array.from({ length: lineCount }, (_, index) => index + 1).join('\n'), [lineCount])
 
   useLayoutEffect(() => {
     const textarea = textareaRef.current
@@ -47,11 +52,19 @@ export function CodeSourcePane({ source, language, onChange, toolbar }: {
     return () => window.clearTimeout(timeout)
   }, [copyState])
 
+  const syncScroll = (input: HTMLTextAreaElement) => {
+    if (highlightRef.current) highlightRef.current.style.transform = `translateX(${-input.scrollLeft}px)`
+    if (lineNumbersRef.current) lineNumbersRef.current.style.transform = `translateY(${-input.scrollTop}px)`
+  }
   const resize = () => {
     const textarea = textareaRef.current
     if (!textarea) return
+    const { scrollLeft, scrollTop } = textarea
     textarea.style.height = 'auto'
     textarea.style.height = `${Math.max(58, textarea.scrollHeight)}px`
+    textarea.scrollLeft = scrollLeft
+    textarea.scrollTop = scrollTop
+    syncScroll(textarea)
   }
   useLayoutEffect(() => { setCode(source) }, [source])
   useLayoutEffect(() => {
@@ -63,6 +76,7 @@ export function CodeSourcePane({ source, language, onChange, toolbar }: {
       textarea.setSelectionRange(Math.min(selection.start, code.length), Math.min(selection.end, code.length), selection.direction)
       textarea.scrollLeft = selection.scrollLeft
       textarea.scrollTop = selection.scrollTop
+      syncScroll(textarea)
     }
     pendingSelection.current = null
   }, [code])
@@ -99,7 +113,7 @@ export function CodeSourcePane({ source, language, onChange, toolbar }: {
   }
   const copyLabel = t(copyState === 'copied' ? 'code.copied' : copyState === 'failed' ? 'code.copyFailed' : 'code.copy')
 
-  return <div className="sk-code" contentEditable={false}
+  return <div className={plain ? 'sk-code sk-code-source' : 'sk-code'} contentEditable={false}
     onFocus={event => {
       event.stopPropagation()
       DOMEditor.blur(editor)
@@ -112,7 +126,7 @@ export function CodeSourcePane({ source, language, onChange, toolbar }: {
     onContextMenu={event => event.stopPropagation()}
   >
     <div className="sk-code-toolbar">
-      <span /><span /><span />
+      {plain ? <div className="sk-code-source-language">{language}</div> : <><span /><span /><span /></>}
       <div className="sk-code-actions">
         {toolbar}
         <button type="button" className={`sk-code-copy is-${copyState}`} aria-label={copyLabel} title={copyLabel} onClick={() => void copyCode()}>
@@ -122,7 +136,11 @@ export function CodeSourcePane({ source, language, onChange, toolbar }: {
       </div>
     </div>
     <div className="sk-code-body">
-      <pre ref={highlightRef} className={`sk-code-highlight language-${prismLanguage}`} aria-hidden="true"><code dangerouslySetInnerHTML={{ __html: highlighted || ' ' }} /></pre>
+      {plain
+        ? <div className="sk-code-line-gutter" style={{ width: `calc(${String(lineCount).length}ch + 24px)` }} aria-hidden="true">
+          <pre ref={lineNumbersRef} className="sk-code-line-numbers">{lineNumbers}</pre>
+        </div>
+        : <pre ref={highlightRef} className={`sk-code-highlight language-${prismLanguage}`} aria-hidden="true"><code dangerouslySetInnerHTML={{ __html: highlighted || ' ' }} /></pre>}
       <textarea ref={textareaRef} className="sk-code-editor" readOnly={readOnly} aria-label={t('code.languageLabel', { 0: language })}
         value={code} rows={1} wrap="off" spellCheck={false}
         onCompositionStart={event => event.stopPropagation()}
@@ -135,9 +153,7 @@ export function CodeSourcePane({ source, language, onChange, toolbar }: {
             scrollLeft: target.scrollLeft, scrollTop: target.scrollTop,
           })
         }}
-        onScroll={event => {
-          if (highlightRef.current) highlightRef.current.style.transform = `translateX(${-event.currentTarget.scrollLeft}px)`
-        }}
+        onScroll={event => syncScroll(event.currentTarget)}
       />
     </div>
   </div>

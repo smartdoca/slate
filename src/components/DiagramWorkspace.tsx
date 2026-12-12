@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { Graph, Node, Edge } from '@antv/x6'
-import { AlignCenter, AlignHorizontalDistributeCenter, AlignLeft, AlignRight, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bold, BringToFront, Check, ChevronDown, ChevronLeft, ChevronRight, Code, Copy, CornerDownRight, Download, Grid3X3, Hand, Italic, Layers, List, Maximize2, MousePointer2, Network, PaintBucket, PanelLeft, PanelRight, Pencil, Plus, Redo2, Save, Search, SendToBack, Square, Trash2, Type, Underline, Undo2, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { AlignCenter, AlignHorizontalDistributeCenter, AlignLeft, AlignRight, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bold, BringToFront, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, CornerDownRight, Download, GitBranchPlus, Grid3X3, Hand, Italic, Layers, List, Maximize2, MousePointer2, Network, PaintBucket, PanelLeft, PanelRight, Pencil, Plus, Redo2, Save, Search, SendToBack, Square, Trash2, Type, Underline, Undo2, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { useEditorI18n } from '../i18n'
 import { diagramPaths } from '../diagramShapes'
 import { blockArrowGeometry } from '../diagramArrows'
@@ -161,6 +161,8 @@ export function DiagramWorkspace(props: WorkspaceProps) {
     </nav></div><div className="sk-draw-header-actions"><button className="sk-draw-save" aria-keyshortcuts="Control+S Meta+S" title="Ctrl+S / ⌘S" disabled={props.saving} onClick={props.save}><Save size={15} />{t(props.saving ? 'diagram.saving' : 'ui.saveAndReturn')}</button>{iconButton(t('ui.closeDiagramEditor'), <X size={19} />, requestClose)}</div></header>
     <div className="sk-draw-toolbar" role="toolbar" aria-label={t('diagram.toolbar')}>
       {iconButton(t('diagram.toggleShapes'), <PanelLeft />, () => setLeftVisible(value => !value), false, leftVisible)}<i />
+      <button type="button" className="sk-draw-mermaid" aria-label={t('mermaid.import')} title={t('mermaid.import')}
+        aria-haspopup="dialog" disabled={!graph} onClick={props.openMermaidImport}><GitBranchPlus aria-hidden="true" />Mermaid</button><i />
       <button className="sk-draw-zoom" data-draw-menu="zoom" aria-label={t('diagram.zoom')} aria-haspopup="menu" aria-expanded={menu === 'zoom'} onClick={() => toggleMenu('zoom')}>{props.zoom}% <ChevronDown size={12} /></button><i />
       {iconButton(t('ui.zoomIn'), <ZoomIn />, () => command('zoom', Math.min(4, props.zoom / 100 + .1)))}
       {iconButton(t('ui.zoomOut'), <ZoomOut />, () => command('zoom', Math.max(.1, props.zoom / 100 - .1)))}<i />
@@ -171,7 +173,6 @@ export function DiagramWorkspace(props: WorkspaceProps) {
       <label className="sk-draw-color-tool" title={t('ui.strokeColor')}><Pencil size={18} /><input type="color" aria-label={t('ui.strokeColor')} value={edge ? edgeStyle.color : style.color || '#000000'} onChange={event => edge ? updateEdge({ color: event.target.value }) : updateNode({ color: event.target.value })} /><span style={{ background: edge ? edgeStyle.color : style.color || '#000000' }} /></label><i />
       {iconButton(t('ui.independentEdge'), <ArrowRight />, () => command('edge'))}
       <button data-draw-menu="connection" data-line-type={edgeStyle.lineType} aria-label={t('ui.edgeType')} title={t(edgeStyle.lineType === 'step' ? 'ui.orthogonal' : edgeStyle.lineType === 'smoothstep' ? 'ui.roundedEdge' : edgeStyle.lineType === 'straight' ? 'ui.straight' : 'ui.curve')} aria-haspopup="menu" aria-expanded={menu === 'connection'} onClick={() => toggleMenu('connection')}><DiagramRouteIcon type={edgeStyle.lineType} /><ChevronDown size={10} /></button><i />
-      {iconButton(t('mermaid.import'), <Code />, props.openMermaidImport, !graph)}
       {iconButton(t('ui.freeText'), <Type />, () => command('text'))}{iconButton(t('ui.copy'), <Copy />, () => command('duplicate'), !hasSelection)}
       {iconButton(t('ui.autoLayout'), <Network />, () => command('layout'), !graph?.getNodes().length)}<i />
       {iconButton(t('diagram.panTool'), <Hand />, () => props.setPan(!props.pan), false, props.pan)}{iconButton(t('diagram.selectTool'), <MousePointer2 />, () => props.setPan(false), false, !props.pan)}

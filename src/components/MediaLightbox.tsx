@@ -91,15 +91,6 @@ async function toClipboardPng(src: string) {
   }
 }
 
-export async function downloadImageAsPng(src: string, name: string) {
-  const url = URL.createObjectURL(await toClipboardPng(src))
-  try {
-    downloadImage(url, name)
-  } finally {
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-  }
-}
-
 export async function copyImage(src: string) {
   const clipboard = navigator.clipboard
   if (!clipboard?.write || typeof ClipboardItem === 'undefined') return Promise.reject(new Error('clipboard unavailable'))
