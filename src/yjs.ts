@@ -6,7 +6,7 @@ import { createId, assertUniqueIds } from './ids'
 import { ensureStableIds } from './schema'
 import { isBlankMergeParagraph, reduceTableCommand, type TableCommand } from './tableCommands'
 import { applyDocumentProjection, tableCommandExecutors, collaborationHistory } from './slateCommands'
-import type { CollaborationAdapter, EditorValue, RichEditor, RichElement, RichNode, RichText, TableElement } from './types'
+import type { CodeElement, CodeSelection, CollaborationAdapter, EditorValue, RichEditor, RichElement, RichNode, RichText, TableElement } from './types'
 import { ATOMIC_INLINE_PLACEHOLDER, YJS_CODEC, YJS_SCHEMA_VERSION, type AtomicInlinePayload, type YjsDocumentOptions, type YjsInlineCodec } from './codec'
 
 export { Doc, applyUpdate, encodeStateAsUpdate, encodeStateVector, mergeUpdates } from 'yjs'
@@ -27,6 +27,12 @@ type Entry = { id: string; clock: number; command: DocumentCommand }
 type Delta = { insert: string; attributes?: Record<string, unknown> }
 type EncodedInline = AtomicInlinePayload
 export interface CommentAnchor { start: Uint8Array; end: Uint8Array; blockId: string; quote: string }
+export interface ResolvedTextCommentAnchor {
+  start: number
+  end: number
+  textId: string
+  codeInputRange?: [number, number]
+}
 export interface RelativeTextPoint { blockId: string; position: Uint8Array }
 export interface RelativeTextSelection { kind: 'text'; anchor: RelativeTextPoint; focus: RelativeTextPoint }
 export interface YjsPresenceBridge {
@@ -79,6 +85,7 @@ const childrenOf = (text: Y.Text, codecs: ReadonlyMap<string, YjsInlineCodec>): 
 }
 const isTextBlock = (node: RichElement, codecs: ReadonlyMap<string, YjsInlineCodec>) => node.type !== 'link' && !codecs.has(node.type) && node.children.every(child => Text.isText(child) || child.type === 'link' || codecs.has(child.type))
 const textFields = (node: RichElement) => node.type === 'image' ? ['caption'] : node.type === 'formula' ? ['source'] : (node.type === 'code-block' || node.type === 'mermaid') ? ['code'] : []
+const codeTextId = (node: CodeElement) => typeof node.code === 'string' ? `${node.id}:code` : node.id
 
 /** Apply a minimal text edit, preserving CRDT item identities and relative positions. */
 function writeText(text: Y.Text, children: RichNode[], codecs: ReadonlyMap<string, YjsInlineCodec>) {
@@ -285,6 +292,41 @@ export class YjsDocument {
   createCommentAnchor(blockId: string, start: number, end: number): CommentAnchor {
     const text = this.text(blockId); if (!text || start < 0 || end < start || end > text.length) throw new Error('Invalid comment range')
     return { blockId, start: Y.encodeRelativePosition(Y.createRelativePositionFromTypeIndex(text, start, 0)), end: Y.encodeRelativePosition(Y.createRelativePositionFromTypeIndex(text, end, -1)), quote: text.toString().slice(start, end) }
+  }
+  /** Anchor the visible range in a native code input. Its offsets use textarea line endings. */
+  createCodeCommentAnchor({ blockId, value, start: from, end: to }: CodeSelection): CommentAnchor {
+    const node = indexNodes(this.getValue()).get(blockId)
+    if (node?.type !== 'code-block' || !Number.isSafeInteger(from) || !Number.isSafeInteger(to)
+        || from < 0 || to <= from || to > value.length) throw new Error('Invalid code selection')
+    const source = node.code ?? Node.string(node)
+    if (source.replace(/\r\n?/g, '\n') !== value) throw new Error('Invalid code selection')
+
+    let start = from, end = to
+    for (const { index } of source.matchAll(/\r\n/g)) {
+      if (index >= end) break
+      if (index < start) start++
+      end++
+    }
+    const anchor = this.createCommentAnchor(codeTextId(node), start, end)
+    if (anchor.quote.replace(/\r\n?/g, '\n') !== value.slice(from, to)) throw new Error('Invalid code selection')
+    return { ...anchor, blockId }
+  }
+  /** Resolve a nonempty range whose endpoints belong to the indicated block's text. */
+  resolveTextCommentAnchor(anchor: CommentAnchor): ResolvedTextCommentAnchor | null {
+    const node = indexNodes(this.getValue()).get(anchor.blockId)
+    if (!node) return null
+    const start = Y.createAbsolutePositionFromRelativePosition(Y.decodeRelativePosition(anchor.start), this.doc)
+    const end = Y.createAbsolutePositionFromRelativePosition(Y.decodeRelativePosition(anchor.end), this.doc)
+    if (!start || !end || start.type !== end.type || start.index >= end.index) return null
+
+    const sourceId = node.type === 'code-block' ? codeTextId(node) : node.id
+    const sourceRange = start.type === this.text(sourceId)
+    if (!sourceRange && start.type !== this.text(node.id)) return null
+    const resolved = { start: start.index, end: end.index, textId: sourceRange ? sourceId : node.id }
+    if (!sourceRange || node.type !== 'code-block') return resolved
+    const source = node.code ?? Node.string(node)
+    const inputOffset = (offset: number) => source.slice(0, offset).replace(/\r\n/g, '\n').length
+    return { ...resolved, codeInputRange: [inputOffset(start.index), inputOffset(end.index)] }
   }
   resolveCommentAnchor(anchor: CommentAnchor): { blockId: string; start: number; end: number; orphaned: boolean } {
     const start = Y.createAbsolutePositionFromRelativePosition(Y.decodeRelativePosition(anchor.start), this.doc)

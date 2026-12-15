@@ -346,6 +346,8 @@ export default {
   "diagram.palette.ocean": "깊은 바다",
   "diagram.palette.ochre": "붉은색",
   "diagram.palette.indigo": "인디고",
+  "section.collapse": "섹션 접기",
+  "section.expand": "섹션 펼치기",
   "code.copy": "코드 복사",
   "code.copied": "복사됨",
   "code.copyFailed": "복사가 실패했습니다. 다시 시도해 주세요.",

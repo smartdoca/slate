@@ -196,7 +196,14 @@ export interface RichTextEditorHandle {
   getValue(): EditorValue
   setValue(value: EditorValue): void
   getOutline(): DocumentHeading[]
+  /** Open any enclosing folds and return the mounted block in this editor. */
+  revealBlock(blockId: string): HTMLElement | null
   scrollToBlock(blockId: string, options?: ScrollIntoViewOptions): boolean
+  /** Includes a collapsed selection when a native code block has focus. */
+  getCodeSelection(): CodeSelection | null
+  getCodeRangeRects(blockId: string, start: number, end: number): DOMRect[]
+  /** Open folds and scroll the code input horizontally, leaving page scrolling to the host. */
+  revealCodeRange(blockId: string, start: number, end: number): { element: HTMLElement; rect?: DOMRect } | null
   retainSelection(): EditorRangeRef
   captureCommentAnchor(): unknown | null
   clearSelection(): void
@@ -206,6 +213,8 @@ export interface RichTextEditorHandle {
   replace(match: EditorFindMatch, text: string): boolean
   replaceAll(query: string, text: string, options?: EditorFindOptions): number
 }
+
+export interface CodeSelection { blockId: string; value: string; start: number; end: number }
 
 export interface EditorRangeRef { readonly current: Range | null; dispose(): void }
 
@@ -266,6 +275,8 @@ export interface RichTextEditorProps {
   ariaLabel?: string
   /** Keep the first block as H1; Enter creates a normal paragraph. */
   firstLineTitle?: boolean
+  /** Enable transient controls on foldable top-level headings. */
+  headingFolding?: boolean
   titlePlaceholder?: string
   bodyPlaceholder?: string
   initialValue?: EditorValue

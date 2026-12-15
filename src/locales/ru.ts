@@ -346,6 +346,8 @@ export default {
   "diagram.palette.ocean": "Глубокое море",
   "diagram.palette.ochre": "Охра",
   "diagram.palette.indigo": "Индиго",
+  "section.collapse": "Свернуть раздел",
+  "section.expand": "Развернуть раздел",
   "code.copy": "Копируй код",
   "code.copied": "Копирую",
   "code.copyFailed": "Копирование не удалось; попробуйте снова",
