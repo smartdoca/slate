@@ -346,6 +346,8 @@ export default {
   "diagram.palette.ocean": "深い海",
   "diagram.palette.ochre": "オッホレ",
   "diagram.palette.indigo": "インディゴ",
+  "section.collapse": "セクションを折りたたむ",
+  "section.expand": "セクションを展開する",
   "code.copy": "コードをコピーする",
   "code.copied": "コピーした",
   "code.copyFailed": "コピーに失敗しました。もう一度試してみてください。",

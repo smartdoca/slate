@@ -346,6 +346,8 @@ export default {
   "diagram.palette.ocean": "Océano profundo",
   "diagram.palette.ochre": "Ocre",
   "diagram.palette.indigo": "Indigo",
+  "section.collapse": "Contraer sección",
+  "section.expand": "Expandir sección",
   "code.copy": "Copia código",
   "code.copied": "Copiado",
   "code.copyFailed": "La copia falló; inténtalo de nuevo",

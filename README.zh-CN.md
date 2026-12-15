@@ -32,6 +32,7 @@ export function Editor() {
 | `insertMenu` | `readonly BlockType[]` | 限制斜杠菜单和块菜单。省略时包含全部块。不限制 schema 或剪贴板。 |
 | `ariaLabel` | `string` | 编辑区的无障碍名称。 |
 | `firstLineTitle` | `boolean` | 首块保持为标题，回车后新建段落。 |
+| `headingFolding` | `boolean` | 在当前编辑器视图中按标题级别临时折叠正文。 |
 | `titlePlaceholder`、`bodyPlaceholder`、`placeholder` | `string` | 空文档提示。 |
 | `initialValue` | `EditorValue` | 挂载时的初始值。 |
 | `value` | `EditorValue` | 受控值。 |
@@ -54,6 +55,12 @@ export function Editor() {
 | `plugins` | `EditorPlugin[]` | Slate 元素、叶子、行内和 void 扩展。 |
 
 修改这些 props 不能重建编辑器，也不能新建文档。
+
+## 标题折叠与代码选区
+
+开启 `headingFolding` 后，点击标题按钮可以折叠到下一个同级或更高级标题之前。启用首行标题时，该标题不参与折叠。折叠状态属于当前编辑器，`revealBlock(id)`、`scrollToBlock(id)` 和查找定位会展开目标所在的章节。
+
+宿主可通过 `getCodeSelection()` 获取聚焦代码块的原生输入选区，用 `getCodeRangeRects()` 获取可见位置，或用 `revealCodeRange()` 展开章节并横向定位代码。协作评论使用 `/yjs` 入口的 `YjsDocument.createCodeCommentAnchor(selection)` 和 `resolveTextCommentAnchor(anchor)`。评论权限、提交和展示由宿主处理。
 
 ## 协同
 

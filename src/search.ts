@@ -90,15 +90,15 @@ const validMatch = (editor: RichEditor, match: EditorFindMatch) => {
   try { return Editor.string(editor, match.range) === match.text } catch { return false }
 }
 
-export function revealEditorMatch(editor: RichEditor, match: EditorFindMatch): boolean {
+export function revealEditorMatch(editor: RichEditor, match: EditorFindMatch, revealBlock: (id: string) => HTMLElement | null): boolean {
   if (!validMatch(editor, match)) return false
+  const target = revealBlock(match.blockId)
   if (match.kind === 'text') {
     Transforms.select(editor, match.range); ReactEditor.focus(editor)
     if (typeof document !== 'undefined') requestAnimationFrame(() => { try { ReactEditor.toDOMRange(editor, match.range).getBoundingClientRect(); document.getSelection()?.focusNode?.parentElement?.scrollIntoView({ block: 'center' }) } catch { /* Not currently rendered. */ } })
     return true
   }
   if (typeof document === 'undefined') return true
-  const target = document.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(match.blockId)}"]`)
   target?.scrollIntoView({ block: 'center' }); const textarea = target?.querySelector('textarea'); textarea?.focus(); textarea?.setSelectionRange(match.start, match.end)
   return Boolean(target)
 }

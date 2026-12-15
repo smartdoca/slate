@@ -32,6 +32,7 @@ export function Editor() {
 | `insertMenu` | `readonly BlockType[]` | Limits slash and block insert menus. Omitted means every block. It does not restrict the schema or clipboard. |
 | `ariaLabel` | `string` | Accessible name of the editable surface. |
 | `firstLineTitle` | `boolean` | Keeps the first block as a title. Enter then creates a paragraph. |
+| `headingFolding` | `boolean` | Enables temporary folding by heading level within the current editor view. |
 | `titlePlaceholder`, `bodyPlaceholder`, `placeholder` | `string` | Empty-state copy. |
 | `initialValue` | `EditorValue` | Value used when the editor mounts. |
 | `value` | `EditorValue` | Controlled value. |
@@ -56,6 +57,12 @@ export function Editor() {
 | `plugins` | `EditorPlugin[]` | Slate element, leaf, inline, and void extensions. |
 
 Changing these props must not remount the editor or create a new document.
+
+## Heading sections and code selection
+
+With `headingFolding` enabled, a heading's button folds the blocks before the next heading of the same or higher level. A designated first-line title stays outside the sections. Folds belong to the mounted editor. `revealBlock(id)`, `scrollToBlock(id)`, and find reveal expand enclosing folds.
+
+A host can call `getCodeSelection()` for the focused code block's native input range. `getCodeRangeRects()` measures a visible selection, and `revealCodeRange()` opens folds and scrolls the code input for navigation. For collaborative comments, use `YjsDocument.createCodeCommentAnchor(selection)` and `resolveTextCommentAnchor(anchor)` from the `/yjs` entry point. The host owns comment permissions, submission, and display.
 
 ## Collaboration
 

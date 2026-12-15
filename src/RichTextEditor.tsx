@@ -24,6 +24,8 @@ import { getDocumentOutline } from './outline'
 import { ensureStableIds } from './schema'
 import { handleTableVerticalArrow } from './tableNavigation'
 import { findEditorText, replaceAllEditorText, replaceEditorMatch, revealEditorMatch } from './search'
+import { useHeadingSections } from './headingSections'
+import { codeRangeRects, getCodeSelection, revealCodeRange } from './codeSelection'
 
 const EMPTY_PLUGINS: NonNullable<RichTextEditorProps['plugins']> = []
 const EMPTY_RANGES: never[] = []
@@ -31,7 +33,7 @@ import { FormulaContext } from './formula'
 
 const ATOMIC_COPY_TYPES = new Set<RichElement['type']>(['columns', 'formula', 'table', 'image', 'video', 'flowchart', 'mindmap', 'attachment', 'card', 'code-block', 'divider'])
 
-export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorProps>(function RichTextEditor({ insertMenu, ariaLabel, initialValue = defaultValue, value, onChange, placeholder, titlePlaceholder, bodyPlaceholder, mode = 'edit', colorMode = 'light', autoFocus = false, className = '', largeDocumentThreshold = 300, collaboration, resources, onAttachmentPreview, onMediaPreview, comments, formulaRenderer, firstLineTitle = false, locale, messages, language, onOutlineChange, onReady, onUploadStateChange, plugins = EMPTY_PLUGINS }, forwardedRef) {
+export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorProps>(function RichTextEditor({ insertMenu, ariaLabel, initialValue = defaultValue, value, onChange, placeholder, titlePlaceholder, bodyPlaceholder, mode = 'edit', colorMode = 'light', autoFocus = false, className = '', largeDocumentThreshold = 300, collaboration, resources, onAttachmentPreview, onMediaPreview, comments, formulaRenderer, firstLineTitle = false, headingFolding = false, locale, messages, language, onOutlineChange, onReady, onUploadStateChange, plugins = EMPTY_PLUGINS }, forwardedRef) {
   const uiLanguage = useMemo(() => composeEditorLanguage({ locale, language, messages }), [locale, language, messages])
   const firstLineTitleRef = useRef(firstLineTitle)
   firstLineTitleRef.current = firstLineTitle
@@ -50,6 +52,10 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
   const resourceConfig = useMemo(() => ({ ...resources }), [resources])
   const resourceRuntime = useRef<ResourceRuntime | null>(null)
   const [revision, setRevision] = useState(0)
+  const root = useRef<HTMLDivElement>(null)
+  const headingSections = useHeadingSections(root, editor, headingFolding, firstLineTitle, revision, uiLanguage)
+  const revealBlockRef = useRef(headingSections.revealBlock)
+  revealBlockRef.current = headingSections.revealBlock
   const [blockCount, setBlockCount] = useState((value || initialValue).length)
   const [remoteSelections, setRemoteSelections] = useState<readonly RemoteEditorSelection[]>([])
   const [selectedBlockIds, setSelectedBlockIds] = useState<string[]>([])
@@ -82,10 +88,17 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
     getValue: () => editor.children as EditorValue,
     setValue: replaceDocument,
     getOutline: () => getDocumentOutline(editor.children as EditorValue),
+    revealBlock: blockId => revealBlockRef.current(blockId),
     scrollToBlock: (blockId, options) => {
-      const target = document.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(blockId)}"]`)
+      const target = revealBlockRef.current(blockId)
       if (!target) return false
       target.scrollIntoView(options || { behavior: 'smooth', block: 'start' }); return true
+    },
+    getCodeSelection: () => getCodeSelection(root.current),
+    getCodeRangeRects: (blockId, start, end) => codeRangeRects(root.current, blockId, start, end),
+    revealCodeRange: (blockId, start, end) => {
+      revealBlockRef.current(blockId)
+      return revealCodeRange(root.current, blockId, start, end)
     },
     retainSelection: () => {
       const reference = editor.selection ? Editor.rangeRef(editor, editor.selection, { affinity: 'inward' }) : undefined
@@ -95,7 +108,7 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
     clearSelection: () => Transforms.deselect(editor),
     findCapabilities: { literal: true, caseSensitive: true, regex: false, includesCode: true, excludesAtomic: true },
     find: (text, options) => findEditorText(editor, text, options),
-    reveal: match => revealEditorMatch(editor, match),
+    reveal: match => revealEditorMatch(editor, match, revealBlockRef.current),
     replace: (match, text) => replaceEditorMatch(editor, match, text, () => !readOnlyRef.current),
     replaceAll: (query, text, options) => replaceAllEditorText(editor, query, text, options, () => !readOnlyRef.current),
   }), [commands, comments, editor, query, replaceDocument])
@@ -190,7 +203,10 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
       onOutlineChange?.(getDocumentOutline(nextValue))
     }
     if (!applyingRemote.current && contentOperations.length) collaboration?.onLocalChange?.(nextValue, contentOperations)
-    if (editor.operations.some(operation => operation.type === 'set_selection')) publishSelection()
+    if (editor.operations.some(operation => operation.type === 'set_selection')) {
+      if (!isReadOnly) headingSections.revealSelection()
+      publishSelection()
+    }
   }
   const selectBlock = useCallback((index: number, id: string, mode: BlockSelectMode) => {
     const topLevelIds = editor.children.map((node, nodeIndex) => Element.isElement(node) ? (node as RichElement).id : `text-${nodeIndex}`)
@@ -280,6 +296,8 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return
     if ((event.target as HTMLElement).closest('input, textarea, select')) return
+    if (!isReadOnly && (event.key === 'Backspace' || event.key === 'Delete'))
+      headingSections.revealSelection(event.key === 'Backspace' ? 'backward' : 'forward')
     if (!event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey && (event.key === 'Backspace' || event.key === 'Delete') && deleteSelectedContent(editor, selectedBlockIds, event.key === 'Delete')) {
       event.preventDefault()
       clearBlockSelection()
@@ -437,7 +455,7 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
     return ensureStableIds(structuredClone(document.length ? document : [{ type: 'paragraph', id: createId(), children: [{ text: '' }] }]))
   }, [])
   const resolvedPlaceholder = placeholder || uiLanguage.placeholder
-  return <EditorColor.Provider value={colorMode}><InsertMenuContext.Provider value={insertMenu}><EditorI18nProvider language={uiLanguage}><div lang={editorHtmlLang(locale, language)} className={`sk-editor ${isReadOnly ? 'is-readonly' : ''} ${largeDocument ? 'is-large-document' : ''} ${className}`} data-color-mode={colorMode} data-title-mode={firstLineTitle || undefined} data-revision={revision}>
+  return <EditorColor.Provider value={colorMode}><InsertMenuContext.Provider value={insertMenu}><EditorI18nProvider language={uiLanguage}><div ref={root} lang={editorHtmlLang(locale, language)} className={`sk-editor ${isReadOnly ? 'is-readonly' : ''} ${largeDocument ? 'is-large-document' : ''} ${className}`} data-color-mode={colorMode} data-title-mode={firstLineTitle || undefined} data-revision={revision}>
     <Slate editor={editor} initialValue={initialDocument} onChange={handleChange}>
       <ResourceProvider editor={editor} config={resourceConfig} readOnly={isReadOnly} onStateChange={onUploadStateChange} onAttachmentPreview={onAttachmentPreview} runtimeRef={resourceRuntime}>
       <MediaPreviewProvider editor={editor} onPreview={onMediaPreview}>
@@ -484,6 +502,7 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
             ReactEditor.focus(editor)
           }}>
             <Editable aria-label={ariaLabel} className="sk-editable" decorate={decorate} renderElement={renderElement} renderLeaf={renderLeaf} placeholder={firstLineTitle ? undefined : resolvedPlaceholder} readOnly={isReadOnly} autoFocus={autoFocus} spellCheck onKeyDown={handleKeyDown} onBlur={() => collaboration?.presence?.publish(null)} onPointerDownCapture={() => { selectAllRequested.current = false }} onCopyCapture={handleCopy} onCopy={handleCopy} onPaste={handlePaste} />
+            {headingSections.view}
           </div>
         </div>
         {!isReadOnly && <><FloatingToolbar /><SlashMenu /></>}

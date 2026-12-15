@@ -1,0 +1,45 @@
+.sk-editor [data-sk-section-folded] {
+  display: none !important;
+}
+
+.sk-block-frame:has(> .sk-section-toggle) > .sk-property-paragraph {
+  padding-inline-start: 26px;
+}
+
+.sk-editor .sk-section-toggle {
+  position: absolute;
+  z-index: 1;
+  inset-inline-start: 0;
+  inset-block-start: var(--sk-heading-handle-top, 3px);
+  display: grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: light-dark(#646a73, var(--sk-dark-secondary, #c2c7d1));
+  cursor: pointer;
+}
+
+.sk-section-toggle:is(:hover, [aria-expanded="false"]) {
+  background: light-dark(#edf3ff, var(--sk-dark-blue-bg, #263653));
+  color: light-dark(#245bdb, var(--sk-dark-blue, #9db3ff));
+}
+
+.sk-section-toggle:focus-visible {
+  outline: 2px solid currentColor;
+}
+
+@media (pointer: coarse) {
+  .sk-block-frame:has(> .sk-section-toggle) > .sk-property-paragraph {
+    padding-inline-start: 34px;
+  }
+
+  .sk-editor .sk-section-toggle {
+    inset-block-start: calc(var(--sk-heading-handle-top, 3px) - 5px);
+    inline-size: 32px;
+    block-size: 34px;
+  }
+}

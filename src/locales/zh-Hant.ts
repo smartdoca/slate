@@ -346,6 +346,8 @@ export default {
   "diagram.palette.ocean": "深青藍",
   "diagram.palette.ochre": "赭金",
   "diagram.palette.indigo": "靛藍",
+  "section.collapse": "收合章節",
+  "section.expand": "展開章節",
   "code.copy": "複製程式碼",
   "code.copied": "已複製",
   "code.copyFailed": "複製失敗，請重試",
