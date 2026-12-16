@@ -32,7 +32,7 @@ export function Editor() {
 | `insertMenu` | `readonly BlockType[]` | Limits slash and block insert menus. Omitted means every block. It does not restrict the schema or clipboard. |
 | `ariaLabel` | `string` | Accessible name of the editable surface. |
 | `firstLineTitle` | `boolean` | Keeps the first block as a title. Enter then creates a paragraph. |
-| `headingFolding` | `boolean` | Enables temporary folding by heading level within the current editor view. |
+| `headingFolding` | `boolean` | Enables heading folds in the live editor. Leave it disabled to show all content in an export or presentation. |
 | `titlePlaceholder`, `bodyPlaceholder`, `placeholder` | `string` | Empty-state copy. |
 | `initialValue` | `EditorValue` | Value used when the editor mounts. |
 | `value` | `EditorValue` | Controlled value. |
@@ -60,7 +60,11 @@ Changing these props must not remount the editor or create a new document.
 
 ## Heading sections and code selection
 
-With `headingFolding` enabled, a heading's button folds the blocks before the next heading of the same or higher level. A designated first-line title stays outside the sections. Folds belong to the mounted editor. `revealBlock(id)`, `scrollToBlock(id)`, and find reveal expand enclosing folds.
+Body headings can carry a list marker, to-do checkbox, or quote. After starting a heading with a Markdown shortcut such as `##` and Space, type `1.`, `-`, `[ ]`, or `>` and Space to apply the respective formatting. `1.` continues numbering from the previous numbered peer heading in the same section. Type a number above one to set a start explicitly.
+
+With `headingFolding` enabled, the chevron appears to the left of a body heading on hover or keyboard focus. It is visible on touch devices. The toggle folds the blocks before the next heading of the same or higher level. The first-line document title stays outside the sections.
+
+Edit-mode clicks set the heading's string `foldState` to `collapsed` or `expanded`. A heading without the property opens expanded. The existing `slate-kit` schema 3 adapter shares this ordinary Slate node change. Readonly toggles and `revealBlock(id)`, `scrollToBlock(id)`, and find reveal change the mounted view. An incoming change to that heading's stored state supersedes a local override.
 
 A host can call `getCodeSelection()` for the focused code block's native input range. `getCodeRangeRects()` measures a visible selection, and `revealCodeRange()` opens folds and scrolls the code input for navigation. For collaborative comments, use `YjsDocument.createCodeCommentAnchor(selection)` and `resolveTextCommentAnchor(anchor)` from the `/yjs` entry point. The host owns comment permissions, submission, and display.
 
@@ -87,7 +91,9 @@ Other entry points:
 
 ## Mermaid charts
 
-Insert a blank Mermaid chart from the add menu, slash menu or `commands.insertMermaid()`. In the frame's upper-right corner, switch between code, split and chart views. The `code` field stores the source and uses the same collaborative text path as code blocks. Right-click a rendered chart to copy its image or download its SVG, and click the chart to open the image viewer.
+Insert a blank Mermaid chart from the add menu, slash menu or `commands.insertMermaid()`. The view switch floats above the content's right edge on hover or keyboard focus. It stays visible on touch screens. The `code` field stores the source and uses the same collaborative text path as code blocks.
+
+In edit mode, click the diagram to select it and click again to open the image viewer. Delete removes the selected block, and the block menu offers the same action. In read-only mode, click once to open the viewer. Right-click the diagram to copy its image or download its SVG.
 
 The three views share a height based on the diagram and the available width. The preview scales the image to its column, and long source scrolls within the source pane.
 

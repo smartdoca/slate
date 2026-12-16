@@ -271,7 +271,7 @@ export function BlockFrame({ element, children, attributes }: { element: RichEle
     const firstVisible = rect.left < viewport.left + 20
     placeCellGrip({ left: firstVisible ? viewport.left - 60 : rect.left - 36, top: rect.top })
   }} onMouseLeave={hideCellGrip} data-block-id={element.id || (!isCellBlock ? blockId : undefined)} data-block-index={!isCellBlock ? currentTopPath[0] : undefined} className={`sk-block-frame sk-block-${element.type} ${activeTitle ? 'is-heading-block' : ''} ${element.type === 'paragraph' && element.quote ? 'is-quote-block' : ''} ${isListBlock ? 'is-list-block' : ''} ${isCellBlock ? 'is-cell-block' : ''} ${blockSelected ? 'is-block-selected' : ''} ${open ? 'is-menu-open' : ''} ${dropSide ? `is-drop-${dropSide}` : ''}`} style={{ textAlign: element.align }} onMouseDownCapture={event => {
-    if (isNestedBlock || (event.target as HTMLElement).closest('.sk-block-gutter')) return
+    if (isNestedBlock || (event.target as HTMLElement).closest('.sk-block-gutter, .sk-section-toggle')) return
     const selectableMedia = new Set(['formula', 'image', 'video', 'flowchart', 'mindmap', 'attachment', 'divider']).has(element.type)
     if (event.shiftKey || event.metaKey || event.ctrlKey) { event.preventDefault(); selectFromEvent(event); return }
     if (selectableMedia) selectFromEvent(event)

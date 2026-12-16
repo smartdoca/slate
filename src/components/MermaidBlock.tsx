@@ -83,19 +83,20 @@ export function MermaidBlock({ element }: { element: MermaidElement }) {
     }
   }
   return <div className="sk-mermaid" data-view={view} contentEditable={false}>
+    <div className="sk-mermaid-views" role="group" aria-label={t('mermaid.views')}>
+      {views.map(({ key, label, Icon }) => <button key={key} type="button" aria-label={t(label)} title={t(label)} aria-pressed={view === key}
+        onMouseDown={event => event.preventDefault()} onClick={() => { setDownloadMenu(null); setView(key) }}>
+        <Icon size={15} aria-hidden="true" />
+      </button>)}
+    </div>
     <div className="sk-mermaid-panes" style={frameSize}>
-      <div className="sk-mermaid-views" role="group" aria-label={t('mermaid.views')}>
-        {views.map(({ key, label, Icon }) => <button key={key} type="button" aria-label={t(label)} title={t(label)} aria-pressed={view === key}
-          onMouseDown={event => event.preventDefault()} onClick={() => { setDownloadMenu(null); setView(key) }}>
-          <Icon size={15} aria-hidden="true" />
-        </button>)}
-      </div>
       {view !== 'diagram' && <CodeSourcePane key="source" source={code} language="Mermaid" presentation="plain"
         onChange={next => Transforms.setNodes(editor, { code: next }, { at: DOMEditor.findPath(editor, element) })}
       />}
-      {showDiagram && <figure className="sk-mermaid-figure" aria-busy={pending || undefined}>
+      {showDiagram && <figure className={`sk-mermaid-figure${!readOnly && selected ? ' is-selected' : ''}`} aria-busy={pending || undefined}>
         {visiblePreview ? <div className="sk-mermaid-scroll">
           <button type="button" className="sk-mermaid-preview" aria-label={t('ui.preview')} disabled={!current}
+            title={t(readOnly ? 'media.clickToPreview' : 'media.clickToSelectThenPreview')}
             style={{ minWidth: minimumWidth }}
             onMouseDown={selectDiagram}
             onContextMenu={event => {

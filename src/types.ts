@@ -24,7 +24,17 @@ export type RichText = {
 
 type BaseBlock = { id: string; align?: Align; children: RichNode[] }
 export type CustomElement = BaseBlock & { type: `custom:${string}`; [key: string]: unknown }
-export type ParagraphElement = BaseBlock & { type: 'paragraph'; title?: TitleLevel; list?: ListStyle; checked?: boolean; quote?: boolean; indentation?: number; listOrder?: number }
+export type ParagraphElement = BaseBlock & {
+  type: 'paragraph'
+  title?: TitleLevel
+  /** Shared fold state for a top-level heading. Omitted headings start expanded. */
+  foldState?: 'collapsed' | 'expanded'
+  list?: ListStyle
+  checked?: boolean
+  quote?: boolean
+  indentation?: number
+  listOrder?: number
+}
 export type CodeElement = BaseBlock & { type: 'code-block'; language?: string; code?: string }
 export type MermaidElement = BaseBlock & { type: 'mermaid'; code: string }
 export type FormulaElement = BaseBlock & { type: 'formula'; source: string }
@@ -275,7 +285,7 @@ export interface RichTextEditorProps {
   ariaLabel?: string
   /** Keep the first block as H1; Enter creates a normal paragraph. */
   firstLineTitle?: boolean
-  /** Enable transient controls on foldable top-level headings. */
+  /** Enable foldable top-level headings. Edit mode stores changes on the heading. */
   headingFolding?: boolean
   titlePlaceholder?: string
   bodyPlaceholder?: string
