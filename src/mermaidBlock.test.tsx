@@ -30,7 +30,7 @@ it('keeps the three views local, exposes code copy, and opens as an image after 
     expect(createMermaidBlock().code).toBe('')
     expect(host.querySelector('.sk-mermaid img')).not.toBeNull()
     expect(host.querySelector('.sk-code-editor')).toBeNull()
-    const modes = host.querySelector('.sk-mermaid-panes > .sk-mermaid-views')
+    const modes = host.querySelector('.sk-mermaid > .sk-mermaid-views')
     expect(modes?.querySelectorAll('button')).toHaveLength(3)
     const preview = host.querySelector<HTMLButtonElement>('.sk-mermaid-preview')!
     expect(host.querySelector('.sk-mermaid-image-actions')).toBeNull()
@@ -49,7 +49,7 @@ it('keeps the three views local, exposes code copy, and opens as an image after 
     const textarea = host.querySelector('.sk-code-editor')
     await act(async () => { host.querySelector<HTMLButtonElement>('button[aria-label="纯代码"]')!.click() })
     expect(host.querySelector('.sk-mermaid img')).toBeNull()
-    expect(host.querySelector('.sk-mermaid-panes > .sk-mermaid-views')).toBe(modes)
+    expect(host.querySelector('.sk-mermaid > .sk-mermaid-views')).toBe(modes)
     expect(host.querySelector('.sk-code-editor')).toBe(textarea)
     expect(host.querySelector('.sk-code-source-language')?.textContent).toBe('Mermaid')
     expect(ref.current!.getValue()).toEqual(value)

@@ -2,7 +2,7 @@ import { createEditor, Editor, Transforms, Node as SlateNode } from 'slate'
 import { describe, expect, it } from 'vitest'
 import { applyMarkdownShortcut, applySelectionFormat, getBlockDropDestination, getParagraphListMarker, getSelectionFormat, handleParagraphKey, isAtTableCellStart, isLinkActive, isNativeTextBoundaryBackspace, moveTableSelectionVertically, normalizeLinkUrl, toggleBlock, toggleMark, unwrapLink, withRichBlocks } from './editor'
 import { clearedTableCell, createTable, mergedCellChildren, rectangularSelectionBounds, shouldSelectEmptyCell, shouldSelectWholeCell, shouldSelectWholeCellByGesture, tableCellAnchorAt, tableClipboardPayload, tableFromClipboard } from './table'
-import type { TableCellElement, TableRowElement } from './types'
+import type { ParagraphElement, TableCellElement, TableRowElement } from './types'
 import { getAttachmentPresentation } from './attachment'
 
 describe('withRichBlocks', () => {
@@ -288,6 +288,42 @@ describe('withRichBlocks', () => {
     editor.selection = { anchor: { path: [0, 0], offset: 3 }, focus: { path: [0, 0], offset: 3 } }
     expect(applyMarkdownShortcut(editor)).toBe(true)
     expect(editor.children[0]).toMatchObject({ type: 'paragraph', title: 'h3', children: [{ text: '' }] })
+  })
+
+  it.each([
+    ['h2', '-', {}, { title: 'h2', list: 'ul' }],
+    ['h3', '[x]', {}, { title: 'h3', list: 'checkbox', checked: true }],
+    ['h4', '>', { list: 'ul' }, { title: 'h4', list: 'ul', quote: true }],
+    [undefined, '##', { list: 'checkbox', checked: true, quote: true }, { title: 'h2', list: 'checkbox', checked: true, quote: true }],
+  ] as const)('keeps paragraph formatting when applying %s %s', (title, prefix, properties, expected) => {
+    const editor = withRichBlocks(createEditor() as never)
+    editor.children = [{ id: 'heading', type: 'paragraph', title, ...properties, children: [{ text: prefix }] }]
+    Transforms.select(editor, Editor.end(editor, [0]))
+    expect(applyMarkdownShortcut(editor)).toBe(true)
+    expect(editor.children[0]).toMatchObject({ id: 'heading', ...expected, children: [{ text: '' }] })
+  })
+
+  it('continues numbered headings across section content and respects heading boundaries and explicit starts', () => {
+    const editor = withRichBlocks(createEditor() as never)
+    editor.children = [
+      { id: 'first', type: 'paragraph', title: 'h2', list: 'ol', listOrder: 4, children: [{ text: 'Peer' }] },
+      { id: 'nested', type: 'paragraph', title: 'h3', list: 'ol', listOrder: 9, children: [{ text: 'Subsection' }] },
+      { id: 'prose', type: 'paragraph', children: [{ text: 'Body text' }] },
+      { id: 'continued', type: 'paragraph', title: 'h2', children: [{ text: '1.' }] },
+      { id: 'explicit', type: 'paragraph', title: 'h2', children: [{ text: '8.' }] },
+      { id: 'unnumbered', type: 'paragraph', title: 'h2', children: [{ text: 'Unnumbered' }] },
+      { id: 'restart', type: 'paragraph', title: 'h2', children: [{ text: '1.' }] },
+      { id: 'parent', type: 'paragraph', title: 'h1', children: [{ text: 'New section' }] },
+      { id: 'body-list', type: 'paragraph', list: 'ol', children: [{ text: 'Body list' }] },
+      { id: 'next-section', type: 'paragraph', title: 'h2', children: [{ text: '1.' }] },
+    ]
+    for (const [index, marker] of [[3, '5.'], [4, '8.'], [6, '1.'], [9, '1.']] as const) {
+      Transforms.select(editor, Editor.end(editor, [index]))
+      expect(applyMarkdownShortcut(editor)).toBe(true)
+      const heading = editor.children[index] as ParagraphElement
+      expect(heading).toMatchObject({ title: 'h2', list: 'ol', children: [{ text: '' }] })
+      expect(getParagraphListMarker(editor, [index], heading)).toBe(marker)
+    }
   })
 
   it('indents quote content without removing the quote property', () => {

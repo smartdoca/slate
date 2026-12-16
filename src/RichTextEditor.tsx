@@ -53,7 +53,7 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
   const resourceRuntime = useRef<ResourceRuntime | null>(null)
   const [revision, setRevision] = useState(0)
   const root = useRef<HTMLDivElement>(null)
-  const headingSections = useHeadingSections(root, editor, headingFolding, firstLineTitle, revision, uiLanguage)
+  const headingSections = useHeadingSections(root, editor, headingFolding, firstLineTitle, revision, uiLanguage, isReadOnly)
   const revealBlockRef = useRef(headingSections.revealBlock)
   revealBlockRef.current = headingSections.revealBlock
   const [blockCount, setBlockCount] = useState((value || initialValue).length)
@@ -455,7 +455,7 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
     return ensureStableIds(structuredClone(document.length ? document : [{ type: 'paragraph', id: createId(), children: [{ text: '' }] }]))
   }, [])
   const resolvedPlaceholder = placeholder || uiLanguage.placeholder
-  return <EditorColor.Provider value={colorMode}><InsertMenuContext.Provider value={insertMenu}><EditorI18nProvider language={uiLanguage}><div ref={root} lang={editorHtmlLang(locale, language)} className={`sk-editor ${isReadOnly ? 'is-readonly' : ''} ${largeDocument ? 'is-large-document' : ''} ${className}`} data-color-mode={colorMode} data-title-mode={firstLineTitle || undefined} data-revision={revision}>
+  return <EditorColor.Provider value={colorMode}><InsertMenuContext.Provider value={insertMenu}><EditorI18nProvider language={uiLanguage}><div ref={root} lang={editorHtmlLang(locale, language)} className={`sk-editor ${isReadOnly ? 'is-readonly' : ''} ${largeDocument ? 'is-large-document' : ''} ${className}`} data-color-mode={colorMode} data-title-mode={firstLineTitle || undefined} data-heading-folding={headingFolding || undefined} data-revision={revision}>
     <Slate editor={editor} initialValue={initialDocument} onChange={handleChange}>
       <ResourceProvider editor={editor} config={resourceConfig} readOnly={isReadOnly} onStateChange={onUploadStateChange} onAttachmentPreview={onAttachmentPreview} runtimeRef={resourceRuntime}>
       <MediaPreviewProvider editor={editor} onPreview={onMediaPreview}>

@@ -1,8 +1,8 @@
 import { Editor, Element } from 'slate'
 import type { ResourceKind } from './types'
 
-const PREVIEWABLE_MEDIA = new Set(['image', 'flowchart', 'mindmap', 'attachment'])
-const KEEP_MEDIA_SELECTION = '.sk-image, .sk-diagram-figure, .sk-video, .sk-attachment, .sk-media-lightbox, .sk-media-context-menu, .sk-block-menu, .sk-block-gutter, .sk-diagram-modal, .sk-toolbar, .sk-floating'
+const PREVIEWABLE_MEDIA = new Set(['image', 'flowchart', 'mindmap', 'mermaid', 'attachment'])
+const KEEP_MEDIA_SELECTION = '.sk-image, .sk-diagram-figure, .sk-mermaid, .sk-video, .sk-attachment, .sk-media-lightbox, .sk-media-context-menu, .sk-block-menu, .sk-block-gutter, .sk-diagram-modal, .sk-toolbar, .sk-floating'
 const SVG_NAME = /\.svg$/i
 /** `image/*` hides SVG in the file picker. Name the type explicitly. */
 export const IMAGE_FILE_ACCEPT = 'image/*,.svg,image/svg+xml'

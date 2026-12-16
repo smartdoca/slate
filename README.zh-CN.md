@@ -32,7 +32,7 @@ export function Editor() {
 | `insertMenu` | `readonly BlockType[]` | 限制斜杠菜单和块菜单。省略时包含全部块。不限制 schema 或剪贴板。 |
 | `ariaLabel` | `string` | 编辑区的无障碍名称。 |
 | `firstLineTitle` | `boolean` | 首块保持为标题，回车后新建段落。 |
-| `headingFolding` | `boolean` | 在当前编辑器视图中按标题级别临时折叠正文。 |
+| `headingFolding` | `boolean` | 在编辑器中开启标题折叠。导出和演示可以关闭该选项以显示完整正文。 |
 | `titlePlaceholder`、`bodyPlaceholder`、`placeholder` | `string` | 空文档提示。 |
 | `initialValue` | `EditorValue` | 挂载时的初始值。 |
 | `value` | `EditorValue` | 受控值。 |
@@ -58,7 +58,11 @@ export function Editor() {
 
 ## 标题折叠与代码选区
 
-开启 `headingFolding` 后，点击标题按钮可以折叠到下一个同级或更高级标题之前。启用首行标题时，该标题不参与折叠。折叠状态属于当前编辑器，`revealBlock(id)`、`scrollToBlock(id)` 和查找定位会展开目标所在的章节。
+正文标题支持列表、待办和引用。输入 `##` 加空格开启标题后，再输入 `1.`、`-`、`[ ]` 或 `>` 加空格可应用对应格式。`1.` 会接续同一章节中上一条同级编号标题，输入大于一的数字可指定起始序号。
+
+开启 `headingFolding` 后，鼠标悬浮或键盘聚焦时，折叠按钮会出现在正文标题左侧。触屏设备直接显示按钮。点击后折叠到下一个同级或更高级标题之前。首行文档标题不参与折叠。
+
+编辑模式下，点击按钮会把标题的字符串属性 `foldState` 设为 `collapsed` 或 `expanded`。缺少该属性的标题默认展开，现有 `slate-kit` schema 3 协同适配器会同步编辑产生的节点变更。只读切换以及 `revealBlock(id)`、`scrollToBlock(id)` 和查找定位只调整当前视图。该标题的共享状态变化时会替换临时显示状态。
 
 宿主可通过 `getCodeSelection()` 获取聚焦代码块的原生输入选区，用 `getCodeRangeRects()` 获取可见位置，或用 `revealCodeRange()` 展开章节并横向定位代码。协作评论使用 `/yjs` 入口的 `YjsDocument.createCodeCommentAnchor(selection)` 和 `resolveTextCommentAnchor(anchor)`。评论权限、提交和展示由宿主处理。
 

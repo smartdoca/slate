@@ -51,6 +51,23 @@ export const getParagraphListMarker = (editor: RichEditor, path: Path, element: 
   return `${order}.`
 }
 
+const nextHeadingListOrder = (editor: RichEditor, path: Path, heading: ParagraphElement) => {
+  if (!heading.title) return undefined
+  const level = Number(heading.title.slice(1))
+  const parent = Node.parent(editor, path)
+  const parentPath = path.slice(0, -1)
+  for (let index = path[path.length - 1] - 1; index >= 0; index--) {
+    const sibling = parent.children[index]
+    if (!paragraphMatch(sibling) || !sibling.title) continue
+    const siblingLevel = Number(sibling.title.slice(1))
+    if (siblingLevel < level) break
+    if (siblingLevel > level || (sibling.indentation || 0) !== (heading.indentation || 0)) continue
+    if (sibling.list === 'ol') return getOrderedListOrder(editor, parentPath.concat(index), sibling) + 1
+    break
+  }
+  return undefined
+}
+
 export const applyMarkdownShortcut = (editor: RichEditor) => {
   if (!editor.selection || Range.isExpanded(editor.selection)) return false
   const entry = Editor.above(editor, { at: editor.selection, match: paragraphMatch })
@@ -64,19 +81,19 @@ export const applyMarkdownShortcut = (editor: RichEditor) => {
   if (!title && !list && !quote) return false
   Transforms.delete(editor, { at: { anchor: start, focus: editor.selection.anchor } })
   if (title) {
-    Transforms.unsetNodes(editor, ['list', 'checked', 'quote', 'listOrder'], { at: path })
     Transforms.setNodes(editor, { type: 'paragraph', title: `h${title[1].length}` } as Partial<ParagraphElement>, { at: path })
   } else if (list) {
-    Transforms.unsetNodes(editor, ['title', 'checked'], { at: path })
+    Transforms.unsetNodes(editor, 'checked', { at: path })
     Transforms.setNodes(editor, { type: 'paragraph', list, ...(list === 'checkbox' ? { checked: /x/i.test(prefix) } : {}) } as Partial<ParagraphElement>, { at: path })
     if (list === 'ol' && ordered) {
       const startNumber = Math.max(1, Number(ordered[1]))
+      const order = startNumber === 1 ? (nextHeadingListOrder(editor, path, block) ?? startNumber) : startNumber
       const expected = getOrderedListOrder(editor, path, { ...block, list: 'ol', listOrder: undefined })
-      if (startNumber !== expected) Transforms.setNodes(editor, { listOrder: startNumber }, { at: path })
+      if (order !== expected) Transforms.setNodes(editor, { listOrder: order }, { at: path })
       else Transforms.unsetNodes(editor, 'listOrder', { at: path })
     } else Transforms.unsetNodes(editor, 'listOrder', { at: path })
   } else {
-    Transforms.unsetNodes(editor, ['title', 'list', 'checked', 'listOrder'], { at: path })
+    if (!block.title) Transforms.unsetNodes(editor, ['list', 'checked', 'listOrder'], { at: path })
     Transforms.setNodes(editor, { type: 'paragraph', quote: true }, { at: path })
   }
   return true
@@ -402,12 +419,12 @@ export const withRichBlocks = (editor: RichEditor, options: { firstLineTitle?: (
       insertBreak()
       if (fromHeading && editor.selection) {
         const nextParagraph = Editor.above(editor, { at: editor.selection, match: paragraphMatch })
-        if (nextParagraph && !Path.equals(nextParagraph[1], sourceParagraph![1])) Transforms.unsetNodes(editor, 'title', { at: nextParagraph[1] })
+        if (nextParagraph && !Path.equals(nextParagraph[1], sourceParagraph![1])) Transforms.unsetNodes(editor, ['title', 'foldState'], { at: nextParagraph[1] })
       }
       if (fromTitle && editor.selection && editor.selection.anchor.path[0] > 0) {
         const at = [editor.selection.anchor.path[0]]
         Transforms.setNodes(editor, { type: 'paragraph' }, { at })
-        Transforms.unsetNodes(editor, ['title', 'list', 'quote', 'indentation', 'listOrder', 'checked'], { at })
+        Transforms.unsetNodes(editor, ['title', 'foldState', 'list', 'quote', 'indentation', 'listOrder', 'checked'], { at })
       }
       if (!containerPath || !editor.selection || pathStartsWith(editor.selection.anchor.path, containerPath)) return
       const containerGrew = (Node.get(editor, containerPath) as RichElement).children.length > containerCount

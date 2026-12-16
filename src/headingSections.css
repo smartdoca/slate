@@ -2,25 +2,42 @@
   display: none !important;
 }
 
-.sk-block-frame:has(> .sk-section-toggle) > .sk-property-paragraph {
-  padding-inline-start: 26px;
+.sk-editor[data-heading-folding] {
+  --sk-section-toggle-width: 20px;
+  --sk-heading-gutter-width: calc(var(--sk-section-toggle-width) + 28px);
+}
+
+.sk-editor.is-readonly[data-heading-folding] {
+  --sk-heading-gutter-width: var(--sk-section-toggle-width);
+}
+
+.sk-block-frame:has(> .sk-section-toggle) > .sk-block-gutter {
+  inset-inline-end: calc(100% + var(--sk-section-toggle-width));
 }
 
 .sk-editor .sk-section-toggle {
   position: absolute;
   z-index: 1;
-  inset-inline-start: 0;
+  inset-inline-end: 100%;
   inset-block-start: var(--sk-heading-handle-top, 3px);
   display: grid;
   place-items: center;
-  inline-size: 24px;
-  block-size: 24px;
+  inline-size: var(--sk-section-toggle-width);
+  block-size: 27px;
   padding: 0;
   border: 0;
   border-radius: 5px;
   background: transparent;
   color: light-dark(#646a73, var(--sk-dark-secondary, #c2c7d1));
   cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sk-block-frame:hover > .sk-section-toggle,
+.sk-section-toggle:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .sk-section-toggle:is(:hover, [aria-expanded="false"]) {
@@ -30,16 +47,24 @@
 
 .sk-section-toggle:focus-visible {
   outline: 2px solid currentColor;
+  outline-offset: -2px;
 }
 
-@media (pointer: coarse) {
-  .sk-block-frame:has(> .sk-section-toggle) > .sk-property-paragraph {
-    padding-inline-start: 34px;
+@media (hover: none) {
+  .sk-editor[data-heading-folding] {
+    --sk-section-toggle-width: 24px;
   }
 
   .sk-editor .sk-section-toggle {
-    inset-block-start: calc(var(--sk-heading-handle-top, 3px) - 5px);
-    inline-size: 32px;
-    block-size: 34px;
+    inset-block-start: calc(var(--sk-heading-handle-top, 3px) - 3px);
+    block-size: 33px;
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@media (max-width: 720px) {
+  .sk-editor[data-heading-folding] .sk-page {
+    padding-inline-start: max(38px, var(--sk-heading-gutter-width));
   }
 }
