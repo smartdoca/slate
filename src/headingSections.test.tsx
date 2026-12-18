@@ -6,13 +6,13 @@ import { RichTextEditor } from './RichTextEditor'
 import type { EditorValue, RichTextEditorHandle } from './types'
 import { Doc, createYjsAdapter, YjsDocument } from './yjs'
 
-it('folds a heading without writing content and captures a revealed code range', async () => {
+it.each(['code-block', 'mermaid'] as const)('reveals a folded %s and captures its source without writing content', async (type) => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   if (!globalThis.CSS?.escape) vi.stubGlobal('CSS', { escape: (value: string) => value })
   const value: EditorValue = [
     { id: 'title', type: 'paragraph', title: 'h1', children: [{ text: 'Title' }] },
     { id: 'heading', type: 'paragraph', title: 'h2', children: [{ text: 'Heading' }] },
-    { id: 'code', type: 'code-block', code: 'first\r\nsecond', children: [{ text: '' }] },
+    { id: 'code', type, code: 'first\r\nsecond', children: [{ text: '' }] },
     { id: 'next', type: 'paragraph', title: 'h2', children: [{ text: 'Next heading' }] },
   ]
   const doc = new Doc()
@@ -36,7 +36,8 @@ it('folds a heading without writing content and captures a revealed code range',
     expect(code.hasAttribute('data-sk-section-folded')).toBe(true)
     expect(node.querySelector('[data-block-id="next"]')?.hasAttribute('data-sk-section-folded')).toBe(false)
 
-    await act(async () => { expect(ref.current!.revealBlock('code')).toBe(code) })
+    if (type === 'mermaid') expect(code.querySelector('textarea')).toBeNull()
+    await act(async () => { expect(ref.current!.revealCodeRange('code', 6, 12)?.element).toBe(code.querySelector('textarea')) })
     expect(code.hasAttribute('data-sk-section-folded')).toBe(false)
     const input = code.querySelector('textarea')!
     await act(async () => { input.focus(); input.setSelectionRange(6, 12) })
@@ -45,6 +46,8 @@ it('folds a heading without writing content and captures a revealed code range',
     const anchor = runtime.createCodeCommentAnchor(selection)
     expect(anchor).toMatchObject({ blockId: 'code', quote: 'second' })
     expect(runtime.resolveTextCommentAnchor(anchor)?.codeInputRange).toEqual([6, 12])
+    const foreign = runtime.createCommentAnchor('heading', 0, 7)
+    expect(runtime.resolveTextCommentAnchor({ ...foreign, blockId: 'code' })).toBeNull()
     expect(onUpdate).not.toHaveBeenCalled()
   } finally {
     await act(async () => root.unmount())

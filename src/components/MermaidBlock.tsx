@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { AppWindow, Code, Columns2, ImageIcon } from 'lucide-react'
 import { Transforms } from 'slate'
 import { DOMEditor } from 'slate-dom'
 import { useReadOnly, useSelected, useSlateStatic } from 'slate-react'
 import { useEditorColor } from '../appearance'
+import { registerCodeSourceReveal } from '../codeSelection'
 import { useEditorI18n } from '../i18n'
 import { isSelectedElement, shouldOpenMediaPreview } from '../media'
 import { useMediaPreview } from '../mediaPreview'
@@ -34,6 +35,7 @@ export function MermaidBlock({ element }: { element: MermaidElement }) {
   const [failure, setFailure] = useState<Pick<Preview, 'code' | 'colorMode'> & { message: string }>()
   const [viewing, setViewing] = useState(false)
   const [downloadMenu, setDownloadMenu] = useState<{ x: number; y: number; src: string } | null>(null)
+  const container = useRef<HTMLDivElement>(null)
   const previewOnClick = useRef(false)
   const code = typeof element.code === 'string' ? element.code : ''
   const hasSource = code.trim().length > 0
@@ -52,6 +54,12 @@ export function MermaidBlock({ element }: { element: MermaidElement }) {
   const failed = failure?.code === code && failure.colorMode === colorMode ? failure : undefined
   const pending = showDiagram && hasSource && !current && !failed
   const openPreview = useMediaPreview(element, current ?? { src: '' }, () => setViewing(true))
+
+  useLayoutEffect(() => {
+    const block = container.current?.closest<HTMLElement>('[data-block-id]')
+    if (!block) return
+    return registerCodeSourceReveal(block, () => { setDownloadMenu(null); setView('code') })
+  }, [])
 
   useEffect(() => {
     if (!hasSource || current) return
@@ -82,7 +90,7 @@ export function MermaidBlock({ element }: { element: MermaidElement }) {
       DOMEditor.focus(editor)
     }
   }
-  return <div className="sk-mermaid" data-view={view} contentEditable={false}>
+  return <div ref={container} className="sk-mermaid" data-view={view} contentEditable={false}>
     <div className="sk-mermaid-views" role="group" aria-label={t('mermaid.views')}>
       {views.map(({ key, label, Icon }) => <button key={key} type="button" aria-label={t(label)} title={t(label)} aria-pressed={view === key}
         onMouseDown={event => event.preventDefault()} onClick={() => { setDownloadMenu(null); setView(key) }}>
@@ -97,7 +105,7 @@ export function MermaidBlock({ element }: { element: MermaidElement }) {
         {visiblePreview ? <div className="sk-mermaid-scroll">
           <button type="button" className="sk-mermaid-preview" aria-label={t('ui.preview')} disabled={!current}
             title={t(readOnly ? 'media.clickToPreview' : 'media.clickToSelectThenPreview')}
-            style={{ minWidth: minimumWidth }}
+            style={view === 'split' ? { minWidth: minimumWidth } : undefined}
             onMouseDown={selectDiagram}
             onContextMenu={event => {
               if (!current) return

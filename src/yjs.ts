@@ -6,7 +6,7 @@ import { createId, assertUniqueIds } from './ids'
 import { ensureStableIds } from './schema'
 import { isBlankMergeParagraph, reduceTableCommand, type TableCommand } from './tableCommands'
 import { applyDocumentProjection, tableCommandExecutors, collaborationHistory } from './slateCommands'
-import type { CodeElement, CodeSelection, CollaborationAdapter, EditorValue, RichEditor, RichElement, RichNode, RichText, TableElement } from './types'
+import type { CodeSelection, CollaborationAdapter, EditorValue, RichEditor, RichElement, RichNode, RichText, TableElement } from './types'
 import { ATOMIC_INLINE_PLACEHOLDER, YJS_CODEC, YJS_SCHEMA_VERSION, type AtomicInlinePayload, type YjsDocumentOptions, type YjsInlineCodec } from './codec'
 
 export { Doc, applyUpdate, encodeStateAsUpdate, encodeStateVector, mergeUpdates } from 'yjs'
@@ -85,7 +85,11 @@ const childrenOf = (text: Y.Text, codecs: ReadonlyMap<string, YjsInlineCodec>): 
 }
 const isTextBlock = (node: RichElement, codecs: ReadonlyMap<string, YjsInlineCodec>) => node.type !== 'link' && !codecs.has(node.type) && node.children.every(child => Text.isText(child) || child.type === 'link' || codecs.has(child.type))
 const textFields = (node: RichElement) => node.type === 'image' ? ['caption'] : node.type === 'formula' ? ['source'] : (node.type === 'code-block' || node.type === 'mermaid') ? ['code'] : []
-const codeTextId = (node: CodeElement) => typeof node.code === 'string' ? `${node.id}:code` : node.id
+function codeInputSource(node?: RichElement) {
+  if (node?.type !== 'code-block' && node?.type !== 'mermaid') return undefined
+  if (typeof node.code === 'string') return { textId: `${node.id}:code`, source: node.code }
+  if (node.type === 'code-block') return { textId: node.id, source: Node.string(node) }
+}
 
 /** Apply a minimal text edit, preserving CRDT item identities and relative positions. */
 function writeText(text: Y.Text, children: RichNode[], codecs: ReadonlyMap<string, YjsInlineCodec>) {
@@ -295,10 +299,10 @@ export class YjsDocument {
   }
   /** Anchor the visible range in a native code input. Its offsets use textarea line endings. */
   createCodeCommentAnchor({ blockId, value, start: from, end: to }: CodeSelection): CommentAnchor {
-    const node = indexNodes(this.getValue()).get(blockId)
-    if (node?.type !== 'code-block' || !Number.isSafeInteger(from) || !Number.isSafeInteger(to)
+    const input = codeInputSource(indexNodes(this.getValue()).get(blockId))
+    if (!input || !Number.isSafeInteger(from) || !Number.isSafeInteger(to)
         || from < 0 || to <= from || to > value.length) throw new Error('Invalid code selection')
-    const source = node.code ?? Node.string(node)
+    const { source, textId } = input
     if (source.replace(/\r\n?/g, '\n') !== value) throw new Error('Invalid code selection')
 
     let start = from, end = to
@@ -307,7 +311,7 @@ export class YjsDocument {
       if (index < start) start++
       end++
     }
-    const anchor = this.createCommentAnchor(codeTextId(node), start, end)
+    const anchor = this.createCommentAnchor(textId, start, end)
     if (anchor.quote.replace(/\r\n?/g, '\n') !== value.slice(from, to)) throw new Error('Invalid code selection')
     return { ...anchor, blockId }
   }
@@ -319,13 +323,12 @@ export class YjsDocument {
     const end = Y.createAbsolutePositionFromRelativePosition(Y.decodeRelativePosition(anchor.end), this.doc)
     if (!start || !end || start.type !== end.type || start.index >= end.index) return null
 
-    const sourceId = node.type === 'code-block' ? codeTextId(node) : node.id
-    const sourceRange = start.type === this.text(sourceId)
+    const input = codeInputSource(node)
+    const sourceRange = input && start.type === this.text(input.textId)
     if (!sourceRange && start.type !== this.text(node.id)) return null
-    const resolved = { start: start.index, end: end.index, textId: sourceRange ? sourceId : node.id }
-    if (!sourceRange || node.type !== 'code-block') return resolved
-    const source = node.code ?? Node.string(node)
-    const inputOffset = (offset: number) => source.slice(0, offset).replace(/\r\n/g, '\n').length
+    const resolved = { start: start.index, end: end.index, textId: sourceRange ? input.textId : node.id }
+    if (!sourceRange) return resolved
+    const inputOffset = (offset: number) => input.source.slice(0, offset).replace(/\r\n/g, '\n').length
     return { ...resolved, codeInputRange: [inputOffset(start.index), inputOffset(end.index)] }
   }
   resolveCommentAnchor(anchor: CommentAnchor): { blockId: string; start: number; end: number; orphaned: boolean } {
