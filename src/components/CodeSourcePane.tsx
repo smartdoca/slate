@@ -68,8 +68,8 @@ export function CodeSourcePane({ source, language, onChange, toolbar, presentati
   }
   useLayoutEffect(() => {
     const textarea = textareaRef.current
-    const highlight = highlightRef.current
-    if (!textarea || !highlight || typeof ResizeObserver === 'undefined') return
+    const highlight = mirrorRef.current
+    if (plain || !textarea || !highlight || typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(() => resizeCodeInput(textarea, highlight))
     observer.observe(textarea)
     return () => observer.disconnect()
@@ -79,7 +79,7 @@ export function CodeSourcePane({ source, language, onChange, toolbar, presentati
     const textarea = textareaRef.current
     const selection = pendingSelection.current
     if (!textarea) return
-    resizeCodeInput(textarea, highlightRef.current)
+    if (!plain) resizeCodeInput(textarea, mirrorRef.current)
     if (selection && textarea.ownerDocument.activeElement === textarea) {
       const start = Math.min(selection.start, code.length)
       const end = Math.min(selection.end, code.length)
