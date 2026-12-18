@@ -541,6 +541,13 @@ export const normalizeLinkUrl = (value: string) => {
   return `https://${url}`
 }
 
+export const textAfterLinkEnd = (editor: RichEditor, point: Point) => {
+  const link = Editor.above(editor, { at: point, match: node => Element.isElement(node) && node.type === 'link' })
+  if (!link || !Editor.isEnd(editor, point, link[1])) return
+  const after = Editor.after(editor, point)
+  if (after) return { point: after, link: link[0] }
+}
+
 export const insertLink = (editor: RichEditor, value: string, label?: string) => {
   const url = normalizeLinkUrl(value)
   if (!url) return
@@ -549,6 +556,8 @@ export const insertLink = (editor: RichEditor, value: string, label?: string) =>
     Transforms.wrapNodes(editor, link, { split: true })
     Transforms.collapse(editor, { edge: 'end' })
   } else Transforms.insertNodes(editor, link)
+  const after = editor.selection && textAfterLinkEnd(editor, editor.selection.anchor)
+  if (after) Transforms.select(editor, after.point)
 }
 
 export const isLinkActive = (editor: RichEditor) => Boolean(editor.selection && Editor.nodes(editor, {

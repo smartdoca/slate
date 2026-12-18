@@ -155,17 +155,21 @@
 .sk-floating .sk-font-family-popover > button { width: 100%; padding: 0 10px; justify-content: start; font-size: 13px; }
 .sk-property-paragraph.is-h1 h1, .sk-property-paragraph.is-h2 h2, .sk-property-paragraph.is-h3 h3, .sk-property-paragraph.is-h4 h4, .sk-property-paragraph.is-h5 h5 { margin: 0 !important; padding: 0; font: inherit; letter-spacing: inherit; }
 .sk-property-paragraph[class*="is-h"] .sk-attribute-list, .sk-property-paragraph[class*="is-h"] .sk-todo { align-items: baseline; }
-.sk-property-paragraph[class*="is-h"] .sk-attribute-list > span { font-size: .82em; }
+.sk-property-paragraph[class*="is-h"] .sk-attribute-list:not(.is-ordered) > span { font-size: .82em; }
+.sk-property-paragraph[class*="is-h"] .sk-attribute-list.is-ordered > span { flex: none; font: inherit; }
 .sk-property-paragraph[class*="is-h"] .sk-todo > button { width: .92em; height: .92em; flex-basis: .92em; margin-top: 0; transform: translateY(.08em); }
 .sk-table-cell-content { position: relative; min-height: 26px; }
 .sk-table-cell-content > .sk-block-frame { margin: 1px 0; }
 .sk-table-cell-content > .sk-block-frame.is-cell-block > .sk-block-gutter { right: calc(100% + 1px); top: 0; }
 .sk-table-block td:has(.sk-block-frame) { padding-left: 35px; }
 .sk-table-block.has-active-cell td.is-cell-selected { user-select: none; caret-color: transparent; }
-.sk-code-body { position: relative; display: block; min-height: 58px; overflow: hidden; background: light-dark(#f7f8fa, var(--sk-dark-surface, #1b1d20)); }
-.sk-code-body pre { box-sizing: border-box; width: max-content; min-width: 100%; min-height: 58px; margin: 0; padding: 15px 18px; overflow: visible; white-space: pre; font: 13px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; tab-size: 2; }
+.sk-code-body { position: relative; display: block; min-height: 58px; overflow: hidden; background: light-dark(#f7f8fa, var(--sk-dark-surface, #1b1d20)); font: 13px/21px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.sk-code-body pre { box-sizing: border-box; width: max-content; min-width: 100%; min-height: 58px; margin: 0; padding: 15px 18px; overflow: visible; white-space: pre; font: inherit; tab-size: 2; }
 .sk-code-highlight { position: absolute; inset: 0 auto auto 0; pointer-events: none; color: light-dark(#1f2329, var(--sk-dark-text, #f0f1f3)); }
-.sk-code-editor { position: relative; box-sizing: border-box; width: 100%; min-height: 58px; margin: 0; padding: 15px 18px; display: block; resize: none; overflow-x: auto; overflow-y: hidden; color: transparent; caret-color: light-dark(#1f2329, var(--sk-dark-text, #f0f1f3)); background: transparent; border: 0; outline: 0; white-space: pre; font: 13px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; tab-size: 2; -webkit-text-fill-color: transparent; }
+.sk-code-highlight code { font: inherit; }
+/* A pre collapses a final blank line unless its last line contains a glyph. */
+.sk-code-highlight code::after { content: "\200b"; }
+.sk-code-editor { position: relative; box-sizing: border-box; width: 100%; min-height: 58px; margin: 0; padding: 15px 18px; display: block; resize: none; overflow-x: auto; overflow-y: hidden; color: transparent; caret-color: light-dark(#1f2329, var(--sk-dark-text, #f0f1f3)); background: transparent; border: 0; outline: 0; white-space: pre; font: inherit; tab-size: 2; -webkit-text-fill-color: transparent; }
 .sk-code-editor::selection { background: rgba(51,112,255,.2); }
 .sk-code-slate-value { position: absolute; width: 0; height: 0; overflow: hidden; opacity: 0; pointer-events: none; }
 .sk-code .sk-token { display: inline; margin: 0; padding: 0; border: 0; background: transparent; font-size: inherit; line-height: inherit; }
@@ -1033,13 +1037,15 @@
 .sk-mermaid[data-view="split"] .sk-code-source-language { display: none; }
 .sk-mermaid .sk-code-source .sk-code-body { display: grid; flex: 1; min-height: 0;
   grid-template-columns: max-content minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); background: transparent; }
-.sk-mermaid .sk-code-source .sk-code-body :is(.sk-code-editor, .sk-code-line-numbers),
+.sk-mermaid .sk-code-source .sk-code-body :is(.sk-code-editor, .sk-code-line-numbers, .sk-code-source-mirror),
 .sk-mermaid .sk-code-line-gutter { font: 14px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .sk-mermaid .sk-code-line-gutter { position: relative; overflow: hidden; user-select: none; }
 .sk-mermaid .sk-code-line-gutter > .sk-code-line-numbers { position: absolute; inset: 0 0 auto; width: auto; min-width: 0;
   padding: 5px 10px 16px 0; text-align: right; color: light-dark(#657388, var(--sk-dark-secondary, #c2c7d1)); }
+.sk-mermaid .sk-code-source .sk-code-body > :is(.sk-code-editor, .sk-code-source-mirror) { padding: 5px 14px 16px 0; }
 .sk-mermaid .sk-code-source .sk-code-body > .sk-code-editor { height: 100%; min-width: 0; min-height: 0;
-  padding: 5px 14px 16px 0; overflow: auto; color: inherit; -webkit-text-fill-color: currentColor; }
+  overflow: auto; color: inherit; -webkit-text-fill-color: currentColor; }
+.sk-code-source-mirror { position: absolute; grid-column: 2; inset: 0 auto auto 0; visibility: hidden; pointer-events: none; }
 .sk-mermaid-views { position: absolute; inset-block-end: 100%; inset-inline-end: 0; z-index: 1;
   display: flex; align-items: center; gap: 2px; max-width: 100%; padding: 2px;
   border: 1px solid light-dark(#dee0e3, var(--sk-dark-line, #3b4048)); border-radius: 7px;
@@ -1061,6 +1067,9 @@
 .sk-mermaid-figure.is-selected .sk-mermaid-preview:enabled, .sk-editor.is-readonly .sk-mermaid-preview:enabled { cursor: zoom-in; }
 .sk-mermaid-preview:disabled { cursor: default; }
 .sk-mermaid-preview img { display: block; width: 100%; height: auto; }
+.sk-mermaid[data-view="diagram"] .sk-mermaid-scroll { overflow: clip; }
+.sk-mermaid[data-view="diagram"] .sk-mermaid-preview { flex: 1; min-height: 0; }
+.sk-mermaid[data-view="diagram"] .sk-mermaid-preview img { height: 100%; object-fit: contain; }
 .sk-mermaid-status { display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; min-height: 0; padding: 12px;
   color: light-dark(#596579, var(--sk-dark-secondary, #c2c7d1)); font-size: 13px; }
 .sk-mermaid-feedback { display: grid; gap: 4px; max-height: 50%; padding: 8px 12px; overflow: auto;
