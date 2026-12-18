@@ -4,10 +4,11 @@ import { InsertMenuContext } from './insertMenu'
 import { applyDocumentProjection } from './slateCommands'
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { createEditor, Editor, Element, Node, Path, Point, Range, Text, Transforms, type Descendant, type Operation } from 'slate'
+import { getSelection, IS_ANDROID, IS_CHROME } from 'slate-dom'
 import { HistoryEditor, withHistory } from 'slate-history'
 import { Editable, ReactEditor, Slate, withReact, type RenderElementProps, type RenderLeafProps } from 'slate-react'
 import { createId, defaultValue } from './data'
-import { applyMarkdownShortcut, deleteSelectedContent, handleParagraphKey, insertMultilineText, isAtTableCellStart, toggleMark, withRichBlocks } from './editor'
+import { applyMarkdownShortcut, deleteSelectedContent, handleParagraphKey, insertMultilineText, isAtTableCellStart, textAfterLinkEnd, toggleMark, withRichBlocks } from './editor'
 import { ElementRenderer, LeafRenderer } from './components/ElementRenderer'
 import { FloatingToolbar } from './components/FloatingToolbar'
 import { SlashMenu } from './components/SlashMenu'
@@ -28,6 +29,24 @@ import { useHeadingSections } from './headingSections'
 import { codeRangeRects, getCodeSelection, revealCodeRange } from './codeSelection'
 
 const EMPTY_PLUGINS: NonNullable<RichTextEditorProps['plugins']> = []
+
+function moveCompositionOutsideLink(editor: RichTextEditorHandle['editor'], target: EventTarget) {
+  if (!IS_CHROME || IS_ANDROID || !ReactEditor.hasEditableTarget(editor, target)) return
+  const selection = getSelection(ReactEditor.findDocumentOrShadowRoot(editor))
+  if (!selection?.isCollapsed) return
+  const range = ReactEditor.toSlateRange(editor, selection, { exactMatch: false, suppressThrow: true })
+  const after = range && textAfterLinkEnd(editor, range.anchor)
+  if (!after) return
+  const link = ReactEditor.toDOMNode(editor, after.link)
+  if (!link.classList.contains('sk-link-wrap')) return
+
+  // Have Slate commit the composition at the equivalent position outside the link.
+  const { point } = after
+  const domRange = ReactEditor.toDOMRange(editor, { anchor: point, focus: point })
+  selection.collapse(domRange.startContainer, domRange.startOffset)
+  Transforms.select(editor, point)
+  return link
+}
 const EMPTY_RANGES: never[] = []
 import { FormulaContext } from './formula'
 
@@ -186,6 +205,7 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
   }, [commentRanges, presenceRanges])
 
   const composing = useRef(false)
+  const composingLink = useRef<HTMLElement | undefined>(undefined)
   const compositionOperations = useRef<Operation[]>([])
   const compositionTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => { clearTimeout(compositionTimer.current); collaboration?.setComposing?.(false) }, [collaboration])
@@ -462,12 +482,22 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
       <BlockSelectionProvider value={blockSelection}>
         <div className="sk-page-shell">
           <div className="sk-page" onClickCapture={event => { const id = (event.target as HTMLElement).closest<HTMLElement>('[data-comment-id]')?.dataset.commentId; if (id) comments?.onAnchorClick?.(id) }} onCompositionStartCapture={event => {
+            composingLink.current = isReadOnly ? undefined : moveCompositionOutsideLink(editor, event.target)
             clearTimeout(compositionTimer.current)
             composing.current = true
             event.currentTarget.setAttribute('data-composing', 'true')
             collaboration?.setComposing?.(true)
           }} onCompositionEndCapture={event => {
             const page = event.currentTarget
+            const link = composingLink.current
+            composingLink.current = undefined
+            // Chrome can still put the native composition outside the anchor.
+            // The link wrapper only renders elements. Direct text here is browser-owned.
+            if (link) {
+              for (const child of Array.from(link.childNodes)) {
+                if (child.nodeType === globalThis.Node.TEXT_NODE) child.remove()
+              }
+            }
             clearTimeout(compositionTimer.current)
             // Browsers can dispatch the final input after compositionend.
             compositionTimer.current = setTimeout(() => {

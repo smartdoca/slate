@@ -1,4 +1,4 @@
-import { Editor, Element, Range, Transforms } from 'slate'
+import { Editor, Element, Range } from 'slate'
 import { insertLink, unwrapLink } from './editor'
 import type { RichEditor } from './types'
 
@@ -21,6 +21,5 @@ export function insertPastedUrl(editor: RichEditor, text: string): boolean {
   if (Editor.nodes(editor, { at: selection, match: node => Element.isElement(node) && Editor.isVoid(editor, node) }).next().value) return false
   unwrapLink(editor)
   insertLink(editor, url, text.trim())
-  Transforms.move(editor)
   return true
 }

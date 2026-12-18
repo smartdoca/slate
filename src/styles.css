@@ -162,10 +162,13 @@
 .sk-table-cell-content > .sk-block-frame.is-cell-block > .sk-block-gutter { right: calc(100% + 1px); top: 0; }
 .sk-table-block td:has(.sk-block-frame) { padding-left: 35px; }
 .sk-table-block.has-active-cell td.is-cell-selected { user-select: none; caret-color: transparent; }
-.sk-code-body { position: relative; display: block; min-height: 58px; overflow: hidden; background: light-dark(#f7f8fa, var(--sk-dark-surface, #1b1d20)); }
-.sk-code-body pre { box-sizing: border-box; width: max-content; min-width: 100%; min-height: 58px; margin: 0; padding: 15px 18px; overflow: visible; white-space: pre; font: 13px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; tab-size: 2; }
+.sk-code-body { position: relative; display: block; min-height: 58px; overflow: hidden; background: light-dark(#f7f8fa, var(--sk-dark-surface, #1b1d20)); font: 13px/21px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.sk-code-body pre { box-sizing: border-box; width: max-content; min-width: 100%; min-height: 58px; margin: 0; padding: 15px 18px; overflow: visible; white-space: pre; font: inherit; tab-size: 2; }
 .sk-code-highlight { position: absolute; inset: 0 auto auto 0; pointer-events: none; color: light-dark(#1f2329, var(--sk-dark-text, #f0f1f3)); }
-.sk-code-editor { position: relative; box-sizing: border-box; width: 100%; min-height: 58px; margin: 0; padding: 15px 18px; display: block; resize: none; overflow-x: auto; overflow-y: hidden; color: transparent; caret-color: light-dark(#1f2329, var(--sk-dark-text, #f0f1f3)); background: transparent; border: 0; outline: 0; white-space: pre; font: 13px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; tab-size: 2; -webkit-text-fill-color: transparent; }
+.sk-code-highlight code { font: inherit; }
+/* A pre collapses a final blank line unless its last line contains a glyph. */
+.sk-code-highlight code::after { content: "\200b"; }
+.sk-code-editor { position: relative; box-sizing: border-box; width: 100%; min-height: 58px; margin: 0; padding: 15px 18px; display: block; resize: none; overflow-x: auto; overflow-y: hidden; color: transparent; caret-color: light-dark(#1f2329, var(--sk-dark-text, #f0f1f3)); background: transparent; border: 0; outline: 0; white-space: pre; font: inherit; tab-size: 2; -webkit-text-fill-color: transparent; }
 .sk-code-editor::selection { background: rgba(51,112,255,.2); }
 .sk-code-slate-value { position: absolute; width: 0; height: 0; overflow: hidden; opacity: 0; pointer-events: none; }
 .sk-code .sk-token { display: inline; margin: 0; padding: 0; border: 0; background: transparent; font-size: inherit; line-height: inherit; }

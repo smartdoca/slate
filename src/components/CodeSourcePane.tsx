@@ -16,6 +16,15 @@ type Selection = {
   scrollTop: number
 }
 
+function resizeCodeInput(input: HTMLTextAreaElement, highlight: HTMLPreElement | null) {
+  if (!highlight?.offsetHeight) return
+  // The highlight includes the native input's line height and padding.
+  // Measure it without collapsing a focused textarea inside the scroll container.
+  const scrollbarHeight = input.offsetHeight - input.clientHeight
+  const height = `${highlight.offsetHeight + scrollbarHeight}px`
+  if (input.style.height !== height) input.style.height = height
+}
+
 export function CodeSourcePane({ source, language, onChange, toolbar, presentation = 'highlighted' }: {
   source: string
   language: string
@@ -56,39 +65,37 @@ export function CodeSourcePane({ source, language, onChange, toolbar, presentati
     if (highlightRef.current) highlightRef.current.style.transform = `translateX(${-input.scrollLeft}px)`
     if (lineNumbersRef.current) lineNumbersRef.current.style.transform = `translateY(${-input.scrollTop}px)`
   }
-  const resize = () => {
+  useLayoutEffect(() => {
     const textarea = textareaRef.current
-    if (!textarea) return
-    if (!plain) {
-      const { scrollLeft, scrollTop } = textarea
-      textarea.style.height = 'auto'
-      textarea.style.height = `${Math.max(58, textarea.scrollHeight)}px`
-      textarea.scrollLeft = scrollLeft
-      textarea.scrollTop = scrollTop
-    }
-    syncScroll(textarea)
-  }
+    const highlight = highlightRef.current
+    if (!textarea || !highlight || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => resizeCodeInput(textarea, highlight))
+    observer.observe(textarea)
+    return () => observer.disconnect()
+  }, [plain])
   useLayoutEffect(() => { setCode(source) }, [source])
   useLayoutEffect(() => {
-    resize()
     const textarea = textareaRef.current
     const selection = pendingSelection.current
-    if (!textarea || !selection) return
-    if (document.activeElement === textarea) {
-      textarea.setSelectionRange(Math.min(selection.start, code.length), Math.min(selection.end, code.length), selection.direction)
+    if (!textarea) return
+    resizeCodeInput(textarea, highlightRef.current)
+    if (selection && textarea.ownerDocument.activeElement === textarea) {
+      const start = Math.min(selection.start, code.length)
+      const end = Math.min(selection.end, code.length)
+      if (textarea.selectionStart !== start || textarea.selectionEnd !== end || textarea.selectionDirection !== selection.direction)
+        textarea.setSelectionRange(start, end, selection.direction)
       textarea.scrollLeft = selection.scrollLeft
       textarea.scrollTop = selection.scrollTop
-      syncScroll(textarea)
     }
+    syncScroll(textarea)
     pendingSelection.current = null
-  }, [code])
+  }, [code, plain, prismLanguage])
 
   const updateCode = (value: string, selection: Selection) => {
     if (readOnly) return
     pendingSelection.current = selection
     setCode(value)
     onChange(value)
-    requestAnimationFrame(resize)
   }
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     event.stopPropagation()
