@@ -36,15 +36,16 @@ export function CodeSourcePane({ source, language, onChange, toolbar, presentati
   const editor = useSlateStatic()
   const readOnly = useReadOnly()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
-  const highlightRef = useRef<HTMLPreElement>(null)
+  const mirrorRef = useRef<HTMLPreElement>(null)
   const lineNumbersRef = useRef<HTMLPreElement>(null)
   const pendingSelection = useRef<Selection | null>(null)
   const [code, setCode] = useState(source)
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   const plain = presentation === 'plain'
   const prismLanguage = language === 'html' ? 'markup' : language === 'plaintext' ? 'plain' : language
-  const highlighted = useMemo(() => plain ? '' : highlightCode(code, Prism.languages[prismLanguage] || Prism.languages.plain), [code, plain, prismLanguage])
-  const lineCount = plain ? code.split(/\r\n|\r|\n/).length : 0
+  const displayedCode = code.replace(/\r\n?/g, '\n')
+  const highlighted = useMemo(() => plain ? '' : highlightCode(displayedCode, Prism.languages[prismLanguage] || Prism.languages.plain), [displayedCode, plain, prismLanguage])
+  const lineCount = plain ? displayedCode.split('\n').length : 0
   const lineNumbers = useMemo(() => Array.from({ length: lineCount }, (_, index) => index + 1).join('\n'), [lineCount])
 
   useLayoutEffect(() => {
@@ -62,7 +63,7 @@ export function CodeSourcePane({ source, language, onChange, toolbar, presentati
   }, [copyState])
 
   const syncScroll = (input: HTMLTextAreaElement) => {
-    if (highlightRef.current) highlightRef.current.style.transform = `translateX(${-input.scrollLeft}px)`
+    if (mirrorRef.current) mirrorRef.current.style.transform = `translate(${-input.scrollLeft}px, ${-input.scrollTop}px)`
     if (lineNumbersRef.current) lineNumbersRef.current.style.transform = `translateY(${-input.scrollTop}px)`
   }
   useLayoutEffect(() => {
@@ -145,11 +146,12 @@ export function CodeSourcePane({ source, language, onChange, toolbar, presentati
       </div>
     </div>
     <div className="sk-code-body">
-      {plain
-        ? <div className="sk-code-line-gutter" style={{ width: `calc(${String(lineCount).length}ch + 24px)` }} aria-hidden="true">
+      {plain ? <>
+        <div className="sk-code-line-gutter" style={{ width: `calc(${String(lineCount).length}ch + 24px)` }} aria-hidden="true">
           <pre ref={lineNumbersRef} className="sk-code-line-numbers">{lineNumbers}</pre>
         </div>
-        : <pre ref={highlightRef} className={`sk-code-highlight language-${prismLanguage}`} aria-hidden="true"><code dangerouslySetInnerHTML={{ __html: highlighted || ' ' }} /></pre>}
+        <pre ref={mirrorRef} className="sk-code-source-mirror" aria-hidden="true"><code data-code-range-source>{displayedCode}</code></pre>
+      </> : <pre ref={mirrorRef} className={`sk-code-highlight language-${prismLanguage}`} aria-hidden="true"><code data-code-range-source dangerouslySetInnerHTML={{ __html: highlighted || ' ' }} /></pre>}
       <textarea ref={textareaRef} className="sk-code-editor" readOnly={readOnly} aria-label={t('code.languageLabel', { 0: language })}
         value={code} rows={1} wrap="off" spellCheck={false}
         onCompositionStart={event => event.stopPropagation()}

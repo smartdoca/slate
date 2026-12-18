@@ -1,13 +1,19 @@
+import { flushSync } from 'react-dom'
 import type { CodeSelection } from './types'
 
-const codeBlockSelector = '.sk-block-code-block[data-block-id]'
+const codeBlockSelector = ':is(.sk-block-code-block, .sk-block-mermaid)[data-block-id]'
+const sourceReveals = new WeakMap<HTMLElement, () => void>()
+
+export function registerCodeSourceReveal(block: HTMLElement, reveal: () => void) {
+  sourceReveals.set(block, reveal)
+  return () => { sourceReveals.delete(block) }
+}
 
 export function blockElement(root: HTMLElement | null, blockId: string) {
   return root?.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(blockId)}"]`) ?? null
 }
 
-function codeInput(root: HTMLElement | null, blockId: string) {
-  const block = blockElement(root, blockId)
+function codeInput(block: HTMLElement | null) {
   return block?.matches(codeBlockSelector) ? block.querySelector<HTMLTextAreaElement>('.sk-code-editor') : null
 }
 
@@ -20,8 +26,8 @@ export function getCodeSelection(root: HTMLElement | null): CodeSelection | null
 }
 
 function codeRange(input: HTMLTextAreaElement, start: number, end: number) {
-  // The syntax layer shares the native input's typography and horizontal scroll.
-  const mirror = input.parentElement?.querySelector('.sk-code-highlight code')
+  // Both source mirrors share the native input's typography and scroll offset.
+  const mirror = input.parentElement?.querySelector('[data-code-range-source]')
   if (!mirror || mirror.textContent !== input.value || start < 0 || start >= end || end > input.value.length) return null
 
   const range = input.ownerDocument.createRange()
@@ -44,7 +50,7 @@ function codeRange(input: HTMLTextAreaElement, start: number, end: number) {
 }
 
 export function codeRangeRects(root: HTMLElement | null, blockId: string, start: number, end: number): DOMRect[] {
-  const input = codeInput(root, blockId)
+  const input = codeInput(blockElement(root, blockId))
   if (!input?.clientWidth) return []
   const range = codeRange(input, start, end)
   if (!range) return []
@@ -61,14 +67,28 @@ export function codeRangeRects(root: HTMLElement | null, blockId: string, start:
 }
 
 export function revealCodeRange(root: HTMLElement | null, blockId: string, start: number, end: number) {
-  const element = codeInput(root, blockId)
-  if (!element) return null
-  const rect = Array.from(codeRange(element, start, end)?.getClientRects() ?? []).find(box => box.height > 0)
-  if (rect) {
-    const box = element.getBoundingClientRect()
-    const padding = parseFloat(getComputedStyle(element).paddingInlineStart) || 0
-    const x = Math.max(box.left + padding, Math.min(box.left + element.clientWidth - padding, rect.left))
-    if (x !== rect.left) element.scrollLeft += rect.left - x
+  const block = blockElement(root, blockId)
+  if (!block) return null
+  let element = codeInput(block)
+  if (!element) {
+    const reveal = sourceReveals.get(block)
+    if (reveal) flushSync(reveal)
+    element = codeInput(block)
   }
-  return { element, rect }
+  if (!element) return null
+  if (!element.clientWidth) return { element }
+  const rect = Array.from(codeRange(element, start, end)?.getClientRects() ?? []).find(box => box.height > 0)
+  if (!rect) return { element }
+
+  const box = element.getBoundingClientRect()
+  const style = getComputedStyle(element)
+  const paddingX = parseFloat(style.paddingInlineStart) || 0
+  const paddingY = parseFloat(style.paddingBlockStart) || 0
+  const x = Math.max(box.left + paddingX, Math.min(box.left + element.clientWidth - paddingX, rect.left))
+  const y = Math.max(box.top + paddingY, Math.min(box.top + element.clientHeight - paddingY - rect.height, rect.top))
+  const { scrollLeft, scrollTop } = element
+  if (x !== rect.left) element.scrollLeft += rect.left - x
+  if (y !== rect.top) element.scrollTop += rect.top - y
+  return { element, rect: new DOMRect(rect.x + scrollLeft - element.scrollLeft,
+    rect.y + scrollTop - element.scrollTop, rect.width, rect.height) }
 }

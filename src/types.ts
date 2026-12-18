@@ -209,10 +209,10 @@ export interface RichTextEditorHandle {
   /** Open any enclosing folds and return the mounted block in this editor. */
   revealBlock(blockId: string): HTMLElement | null
   scrollToBlock(blockId: string, options?: ScrollIntoViewOptions): boolean
-  /** Includes a collapsed selection when a native code block has focus. */
+  /** Includes a collapsed selection when a native code or Mermaid source input has focus. */
   getCodeSelection(): CodeSelection | null
   getCodeRangeRects(blockId: string, start: number, end: number): DOMRect[]
-  /** Open folds and scroll the code input horizontally, leaving page scrolling to the host. */
+  /** Open folds and a hidden Mermaid source pane, then scroll the input to the range. */
   revealCodeRange(blockId: string, start: number, end: number): { element: HTMLElement; rect?: DOMRect } | null
   retainSelection(): EditorRangeRef
   captureCommentAnchor(): unknown | null
