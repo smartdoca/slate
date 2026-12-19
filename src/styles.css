@@ -376,6 +376,7 @@
 .sk-table-tool-group > button { width: 30px; height: 30px; padding: 0; justify-content: center; border: 0; background: transparent; }
 .sk-table-inline-colors { display: grid; grid-template-columns: repeat(4, 24px); gap: 7px; padding: 4px 5px 6px; }
 .sk-table-inline-colors > button, .sk-table-inline-colors > label { position: relative; box-sizing: border-box; width: 24px; height: 24px; padding: 0; display: grid; place-items: center; background: var(--cell-color, #fff); border: 2px solid light-dark(#fff, var(--sk-dark-subtle, #30343b)); border-radius: 5px; box-shadow: 0 0 0 1px #d6d9de; cursor: pointer; }
+.sk-table-inline-colors > label { margin: 0; }
 .sk-table-inline-colors > button:first-child::before { content: ""; position: absolute; width: 17px; height: 2px; transform: rotate(-45deg); background: #f54a45; border-radius: 2px; }
 .sk-table-inline-colors > button:hover, .sk-table-inline-colors > label:hover { box-shadow: 0 0 0 2px #8fb0ff; }
 .sk-table-inline-colors input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
