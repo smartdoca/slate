@@ -118,7 +118,7 @@ export function BlockFrame({ element, children, attributes }: { element: RichEle
     input.onchange = () => { const file = input.files?.[0]; if (file) void resources.upload('attachment', file, insert) }
     input.click()
   }
-  const createTable = (rows = 3, columns = 3): RichElement => createTableModel(rows, columns, createId, true)
+  const createTable = (rows: number, columns: number) => createTableModel(rows, columns, createId)
   const createDiagram = (type: 'flowchart' | 'mindmap') => createDiagramDraft(editor, type, t('ui.centralTopic'))
   const duplicate = () => { const [clone] = cloneBlocksWithFreshIds([element], createId); const current = topPath(); Transforms.insertNodes(editor, clone, { at: current.slice(0, -1).concat(current[current.length - 1] + 1) }); setOpen(false) }
   const align = (value: 'left' | 'center' | 'right') => update({ align: value })

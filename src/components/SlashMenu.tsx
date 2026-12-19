@@ -33,7 +33,7 @@ export function SlashMenu() {
   const pickFile = (accept: string, callback: (file: File) => void) => { const input = document.createElement('input'); input.type = 'file'; input.accept = accept; input.onchange = () => input.files?.[0] && callback(input.files[0]); input.click() }
   const selectBlock = (type: BlockType) => { deleteTrigger(); toggleBlock(editor, type); setQuery(null) }
   const insert = (node: RichElement) => { deleteTrigger(); insertBlock(editor, node); setQuery(null) }
-  const insertTable = (rows: number, columns: number) => insert(createTable(rows, columns, createId, true))
+  const insertTable = (rows: number, columns: number) => insert(createTable(rows, columns, createId))
   const deleteTrigger = () => {
     if (!editor.selection || query === null) return
     const start = Editor.before(editor, editor.selection.anchor, { distance: query.length + 1, unit: 'character' })
