@@ -38,7 +38,7 @@ export function createEditorCommands(editor: RichEditor, upload?: (kind: Resourc
     insertBlock: insert,
     columns: command => executeColumnsCommand(editor, command),
     insertColumns: count => insert(createColumnsBlock(count)),
-    insertTable: (rows, columns) => insert(createTableBlock(rows, columns)),
+    insertTable: (rows, columns) => insert(createTable(Math.floor(rows), Math.floor(columns), createId)),
     table: command => executeTableCommand(editor, command),
     insertImage: resource => insert({ type: 'image', id: createId(), width: 640, ...resource, children: [{ text: '' }] }),
     insertMermaid: code => insert(createMermaidBlock(code)),

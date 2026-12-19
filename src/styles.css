@@ -372,10 +372,10 @@
 .sk-card-icon-picker input { box-sizing: border-box; height: 30px; min-width: 0; margin: 0; padding: 0 8px; font-weight: 400; background: light-dark(#f7f8fa, var(--sk-dark-surface, #1b1d20)); border: 1px solid light-dark(#dee0e3, var(--sk-dark-line, #3b4048)); border-radius: 6px; outline: none; }
 .sk-card-icon-picker input:focus { background: light-dark(#fff, var(--sk-dark-surface, #1b1d20)); border-color: light-dark(#3370ff, var(--sk-dark-blue-line, #556f9c)); }
 .sk-table-tools-compact.is-expanded { box-sizing: border-box; width: max-content; max-width: min(760px, calc(100vw - 24px)); flex-wrap: wrap; row-gap: 3px !important; }
-.sk-table-tool-group, .sk-table-inline-colors { display: flex; align-items: center; gap: 1px; }
+.sk-table-tool-group { display: flex; align-items: center; gap: 1px; }
 .sk-table-tool-group > button { width: 30px; height: 30px; padding: 0; justify-content: center; border: 0; background: transparent; }
-.sk-table-inline-colors { padding: 0 2px; gap: 5px; }
-.sk-table-inline-colors > button, .sk-table-inline-colors > label { position: relative; box-sizing: border-box; width: 20px; height: 20px; padding: 0; display: grid; place-items: center; background: var(--cell-color, #fff); border: 2px solid light-dark(#fff, var(--sk-dark-subtle, #30343b)); border-radius: 5px; box-shadow: 0 0 0 1px #d6d9de; cursor: pointer; }
+.sk-table-inline-colors { display: grid; grid-template-columns: repeat(4, 24px); gap: 7px; padding: 4px 5px 6px; }
+.sk-table-inline-colors > button, .sk-table-inline-colors > label { position: relative; box-sizing: border-box; width: 24px; height: 24px; padding: 0; display: grid; place-items: center; background: var(--cell-color, #fff); border: 2px solid light-dark(#fff, var(--sk-dark-subtle, #30343b)); border-radius: 5px; box-shadow: 0 0 0 1px #d6d9de; cursor: pointer; }
 .sk-table-inline-colors > button:first-child::before { content: ""; position: absolute; width: 17px; height: 2px; transform: rotate(-45deg); background: #f54a45; border-radius: 2px; }
 .sk-table-inline-colors > button:hover, .sk-table-inline-colors > label:hover { box-shadow: 0 0 0 2px #8fb0ff; }
 .sk-table-inline-colors input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
@@ -385,9 +385,8 @@
 .sk-table-tools-compact .sk-cell-color-trigger::after { background: var(--cell-color); }
 .sk-table-tools-compact .sk-table-text-color-trigger::after { background: var(--mark-color); }
 .sk-table-tools-compact .sk-table-font-size-trigger { font-size: 11px; font-weight: 650; }
-.sk-table-cell-color-popover { width: 218px; }
+.sk-table-cell-color-popover { width: min-content; min-width: 0; left: 50%; transform: translateX(-50%); }
 .sk-table-cell-color-popover > strong, .sk-table-text-color-popover > strong, .sk-table-font-size-popover > strong { padding: 3px 5px 6px; }
-.sk-table-cell-color-popover .sk-table-inline-colors { padding: 4px 5px 6px; gap: 7px; }
 .sk-table-font-size-popover { min-width: 92px; }
 .sk-table-font-size-popover > button { justify-content: center; }
 .sk-table-text-color-popover { width: 166px; }

@@ -3,7 +3,7 @@ import { getDocumentOutline } from './outline'
 import { createEditorDocument, ensureStableIds, readEditorDocument } from './schema'
 import { createTable } from './table'
 import { normalizedTableStructure } from './tableNormalization'
-import { createEditor, Editor, Transforms } from 'slate'
+import { createEditor, Editor, Node, Transforms } from 'slate'
 import { withHistory } from 'slate-history'
 import { withRichBlocks } from './editor'
 import { assertUniqueIds } from './ids'
@@ -23,6 +23,20 @@ describe('public package data APIs', () => {
     const before = structuredClone(editor.children); const commands = createEditorCommands(editor, undefined, () => false)
     commands.insertTable(2, 2); commands.insertBlock({ type: 'divider', id: 'divider', children: [{ text: '' }] })
     expect(editor.children).toEqual(before)
+  })
+  it('inserts empty and unstyled cells in every row through the toolbar command', () => {
+    const editor = withRichBlocks(withHistory(createEditor()))
+    editor.children = [{ type: 'paragraph', id: 'body', children: [{ text: '' }] }]
+    createEditorCommands(editor).insertTable(2, 3)
+
+    const table = editor.children.find(node => 'type' in node && node.type === 'table')
+    expect(table).toMatchObject({ type: 'table' })
+    const rows = (table as { children: TableRowElement[] }).children
+    expect(rows.map(row => row.children.length)).toEqual([3, 3])
+    for (const cell of rows.flatMap(row => row.children as TableCellElement[])) {
+      expect(Node.string(cell)).toBe('')
+      expect(cell).not.toHaveProperty('backgroundColor')
+    }
   })
   it('supplies stable IDs and preserves the current document envelope', () => {
     const value = [{ type: 'image', path: '/asset/image.png', children: [{ text: '' }] }] as EditorValue
