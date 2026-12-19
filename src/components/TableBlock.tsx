@@ -11,7 +11,11 @@ import { executeTableCommand } from '../slateCommands'
 import type { TableCommand } from '../tableCommands'
 import { getClipboardFiles } from '../clipboard'
 
-const CELL_COLORS = ['transparent', '#f5f6f7', '#e8f3ff', '#e9f7ef', '#fff3d6', '#fde8e7', '#f3e8ff']
+const CELL_COLORS = [
+  'transparent', '#f5f6f7', '#e8f3ff', '#e9f7ef',
+  '#fff3d6', '#fde8e7', '#f3e8ff', '#d9f4f0',
+  '#ffeadb', '#fce7f3', '#e1e7ff',
+]
 const FONT_SIZES = [12, 14, 16, 18, 20, 24, 28, 32]
 const TEXT_COLORS = ['#1f2329', '#646a73', '#3370ff', '#245bdb', '#13a870', '#d97706', '#e5484d', '#8b5cf6']
 type CellTextMark = keyof Omit<RichText, 'text'>
