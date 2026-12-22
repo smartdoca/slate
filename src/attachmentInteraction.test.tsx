@@ -6,9 +6,10 @@ import { ReactEditor } from 'slate-react'
 import { expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
 import { RichTextEditor } from './RichTextEditor'
+import { createTableBlock } from './api'
 import { BLOCK_CLIPBOARD_MIME } from './clipboard'
 import { YjsDocument, createYjsAdapter } from './yjs'
-import type { AttachmentElement, EditorValue, RichTextEditorHandle } from './types'
+import type { AttachmentElement, EditorValue, RichTextEditorHandle, TableRowElement, TableCellElement } from './types'
 
 const attachment: AttachmentElement = { type: 'attachment', id: 'file', path: 'asset-pdf', name: 'notes.pdf', size: 2048, mimeType: 'application/pdf', children: [{ text: '' }] }
 const initialValue: EditorValue = [
@@ -148,4 +149,36 @@ it('previews an uploaded attachment only after its persistent path is available'
     await click(host.querySelector('.sk-attachment')!)
     expect(preview).toHaveBeenCalledTimes(1)
   } finally { await act(async () => root.unmount()); host.remove() }
+})
+
+it('copies and cuts a nested attachment without the table or adjacent text', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+  const table = createTableBlock(2, 2)
+  const row = table.children[1] as TableRowElement
+  const cell = row.children[0] as TableCellElement
+  cell.children = structuredClone(initialValue)
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host), ref = createRef<RichTextEditorHandle>()
+  try {
+    await act(async () => root.render(createElement(RichTextEditor, { ref, initialValue: [table] })))
+    const editable = host.querySelector<HTMLElement>('.sk-editable')!
+    Object.defineProperty(editable, 'isContentEditable', { value: true })
+    await click(host.querySelector('.sk-attachment')!)
+    const editor = ref.current!.editor
+    for (const type of ['copy', 'cut']) {
+      const data = new Map<string, string>()
+      const event = new Event(type, { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'clipboardData', { value: { setData: (key: string, value: string) => data.set(key, value) } })
+      await act(async () => editable.dispatchEvent(event))
+      expect(event.defaultPrevented).toBe(true)
+      expect(JSON.parse(data.get(BLOCK_CLIPBOARD_MIME)!).blocks).toEqual([attachment])
+      expect(data.get('text/plain')).toBe(attachment.name)
+      const expected = type === 'copy' ? initialValue : [initialValue[0], initialValue[2]]
+      expect(Editor.node(editor, [0, 1, 0])[0]).toEqual({ ...cell, children: expected })
+    }
+    await act(async () => editor.undo())
+    expect(editor.children).toEqual([table])
+  } finally { await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals() }
 })

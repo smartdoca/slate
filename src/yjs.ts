@@ -114,6 +114,9 @@ function writeText(text: Y.Text, children: RichNode[], codecs: ReadonlyMap<strin
   }
 }
 
+// A composition replica writes to the live document only when the IME commits.
+const compositionTargets = new WeakMap<YjsDocument, YjsDocument>()
+
 /**
  * Shared runtime for browser, Node and Agents. Text lives in Y.Text by block ID.
  * Structural commands are immutable Y.Map entries, replayed in Lamport/ID order.
@@ -180,6 +183,9 @@ export class YjsDocument {
   private text(id: string, create = false): Y.Text | undefined {
     const key = `slate-kit:text:${id}`
     if (!create && !this.doc.share.has(key)) return undefined
+    // A restored blank paragraph has no encoded Y.Text. Scope its live
+    // counterpart before the first composed update reaches the undo manager.
+    if (create) compositionTargets.get(this)?.text(id, true)
     const text = this.doc.getText(key)
     // addToScope builds a Set of the entire existing scope, even for duplicates.
     if (!this.scopedTexts.has(text)) { this.undoManager.addToScope(text); this.scopedTexts.add(text) }
@@ -529,6 +535,7 @@ export function createYjsAdapter(runtime: YjsDocument, options: YjsAdapterOption
         // against the live replica which may already contain remote edits.
         const doc = new Y.Doc(); Y.applyUpdate(doc, Y.encodeStateAsUpdate(runtime.doc))
         compositionReplica = new YjsDocument(doc, { inlineCodecs: runtime.inlineCodecs })
+        compositionTargets.set(compositionReplica, runtime)
       }
       composing = value
       if (!value) { releaseComposition(); if (deferredProjection) { deferredProjection = false; flushProjection?.() } }

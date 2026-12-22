@@ -1,7 +1,8 @@
+import { useTableResize } from './useTableResize'
 import { displayColor, useEditorColor } from '../appearance'
 import { useEditorI18n } from '../i18n'
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
-import { Editor, Element, Node, Path, Text, Transforms } from 'slate'
+import { Editor, Element, Node, Path, Range, Text, Transforms } from 'slate'
 import { DOMEditor } from 'slate-dom'
 import { useSlateStatic, useSlateSelector, useReadOnly } from 'slate-react'
 import { AlignCenter, AlignLeft, AlignRight, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, Bold, Code2, Italic, Merge, PaintBucket, Palette, Plus, SplitSquareHorizontal, Strikethrough, Trash2, Underline } from 'lucide-react'
@@ -10,6 +11,7 @@ import { TABLE_CLIPBOARD_MIME, boundsOf, cellRangeDuringDrag, mergedTableRegionA
 import { executeTableCommand } from '../slateCommands'
 import type { TableCommand } from '../tableCommands'
 import { getClipboardFiles } from '../clipboard'
+import { useCellRangeToolbar } from './useCellRangeToolbar'
 
 const CELL_COLORS = [
   'transparent', '#f5f6f7', '#e8f3ff', '#e9f7ef',
@@ -45,8 +47,6 @@ export function TableBlock({ attributes, children, element }: { attributes: Reco
   const scrollRef = useRef<HTMLDivElement>(null)
   const tableRef = useRef<HTMLTableElement>(null)
   const toolsRef = useRef<HTMLDivElement>(null)
-  const resize = useRef<{ index: number; x: number; widths: number[] } | null>(null)
-  const rowResize = useRef<{ index: number; y: number; height: number } | null>(null)
   const draggingCells = useRef(false)
   const didExtendCells = useRef(false)
   const cellSelectionEligible = useRef(true)
@@ -54,6 +54,7 @@ export function TableBlock({ attributes, children, element }: { attributes: Reco
   const dragOrigin = useRef<{ x: number; y: number } | null>(null)
   const lastCell = useRef<CellPoint | null>(null)
   const [cellRange, setCellRange] = useState<CellRange | null>(null)
+  const showTools = useCellRangeToolbar(editor, tableRef, cellRange, draggingCells)
   const [openPanel, setOpenPanel] = useState<'cell-color' | 'font-size' | 'text-color' | null>(null)
   const [toolbarPosition, setToolbarPosition] = useState<{ left: number; top: number } | null>(null)
   const [columnLines, setColumnLines] = useState<number[]>([])
@@ -142,22 +143,10 @@ export function TableBlock({ attributes, children, element }: { attributes: Reco
     runCommand({ type: 'paste', tableId: element.id, rowId: (element.children[row] as TableRowElement).id, columnId: element.columns[column].id, payload })
     activateRange({ anchor: { row, column }, focus: { row: row + payload.rows.length - 1, column: column + payload.columns.length - 1 } }); setOpenPanel(null)
   }
-  const startResize = (event: PointerEvent<HTMLElement>, index: number) => {
-    event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId)
-    const total = tableRef.current?.getBoundingClientRect().width ?? columnCount * 180
-    const measured = columnLines.length === columnCount ? columnLines.map((line, position) => line - (position ? columnLines[position - 1] : 0)) : Array.from({ length: columnCount }, () => total / columnCount)
-    resize.current = { index, x: event.clientX, widths: measured }
-  }
-  const moveResize = (event: PointerEvent<HTMLElement>) => {
-    if (!resize.current) return
-    const { index, x, widths: initial } = resize.current; const next = [...initial]
-    next[index] = Math.max(72, initial[index] + event.clientX - x)
-    runCommand({ type: 'resizeColumn', tableId: element.id, id: element.columns[index].id, size: Math.round(next[index]) })
-  }
-  const startRowResize = (event: PointerEvent<HTMLElement>, index: number) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); rowResize.current = { index, y: event.clientY, height: rowMetrics[index]?.height || 44 } }
-  const moveRowResize = (event: PointerEvent<HTMLElement>) => { if (!rowResize.current) return; const { index, y, height } = rowResize.current; runCommand({ type: 'resizeRow', tableId: element.id, id: (element.children[index] as TableRowElement).id, size: Math.max(34, Math.round(height + event.clientY - y)) }) }
+  const resize = useTableResize(tableRef, element, readOnly, runCommand)
   useLayoutEffect(() => {
     const update = () => {
+      if (resize.active()) return
       const table = tableRef.current; const firstRow = table?.rows[0]; if (!table || !firstRow) return
       const tableRect = table.getBoundingClientRect(); const lines: number[] = []; let columnEnd = 0
       const columns = Array.from(table.querySelectorAll('col')).map(column => column.getBoundingClientRect().width)
@@ -167,10 +156,11 @@ export function TableBlock({ attributes, children, element }: { attributes: Reco
       setRowMetrics(Array.from(table.rows).map(row => { const rect = row.getBoundingClientRect(); return { top: rect.top - tableRect.top, bottom: rect.bottom - tableRect.top, height: rect.height } }))
     }
     update(); const observer = new ResizeObserver(update); if (tableRef.current) observer.observe(tableRef.current); window.addEventListener('resize', update); return () => { observer.disconnect(); window.removeEventListener('resize', update) }
-  }, [columnCount, element.columns, element.children.length])
+  }, [columnCount, element.columns, element.children.length, resize.revision])
   useLayoutEffect(() => {
     if (!cellRange || !selectionBounds || !blockRef.current || !tableRef.current) { setToolbarPosition(null); return }
     const update = () => {
+      if (resize.active()) return
       const block = blockRef.current; const table = tableRef.current
       if (!block || !table || !selectionBounds) return
       const blockRect = block.getBoundingClientRect(); const tableRect = table.getBoundingClientRect(); const toolsWidth = toolsRef.current?.offsetWidth ?? 0
@@ -352,12 +342,18 @@ export function TableBlock({ attributes, children, element }: { attributes: Reco
       }
       const end = { x: event.clientX, y: event.clientY }
       if (shouldSelectWholeCell(selectedText, text, event.clientX, textRight) || shouldSelectWholeCellByGesture(origin, end, firstBoundary, lastBoundary)) { event.preventDefault(); activateRange({ anchor: point, focus: point }); lastCell.current = point }
+      // A fast keystroke can precede Slate React's deferred selectionchange.
+      if (event.defaultPrevented || event.pointerType !== 'mouse' || event.button !== 0 || event.shiftKey || DOMEditor.isComposing(editor)) return
+      if (!native?.isCollapsed || !event.currentTarget.contains(native.anchorNode) ||
+          !native.anchorNode?.parentElement?.closest('[data-slate-string]')) return
+      const caret = DOMEditor.toSlateRange(editor, native, { exactMatch: true, suppressThrow: true })
+      if (caret && (!editor.selection || !Range.equals(editor.selection, caret))) Transforms.select(editor, caret)
     },
   }), [readOnly, axisMenu, cellRange, contextMenu, editor, element, isMultiple, selectionBounds])
   const hoveredModel = hoveredCell ? tableCellPresentationAt(element, hoveredCell.row, hoveredCell.column) : undefined
   const runAxisAction = (action: () => void) => { action(); setAxisMenu(null); setContextMenu(null); setHoveredCell(null) }
   return <TableSelectionContext.Provider value={selectionApi}><div {...attributes} ref={blockRef} className={`sk-table-block ${hasCaret ? 'has-editor-selection' : ''} ${cellRange ? 'has-active-cell' : ''} ${isMultiple ? 'has-multi-selection' : ''} ${axisMenu ? 'has-axis-menu' : ''}`} onPointerLeave={() => { if (!axisMenu && !contextMenu) setHoveredCell(null) }}>
-    {cellRange && selectionBounds && <div ref={toolsRef} className="sk-table-tools sk-table-tools-compact is-expanded" contentEditable={false} style={toolbarPosition ? { left: toolbarPosition.left, top: toolbarPosition.top } : { visibility: 'hidden' }}>
+    {cellRange && selectionBounds && <div ref={toolsRef} className="sk-table-tools sk-table-tools-compact is-expanded" contentEditable={false} style={showTools && toolbarPosition ? { left: toolbarPosition.left, top: toolbarPosition.top } : { visibility: 'hidden' }}>
 
       <div className="sk-table-tool-group" aria-label={t("ui.horizontalAlignment")}>
         <button data-tooltip={t("ui.alignLeft")} title={t("ui.alignLeft")} className={activeHorizontalAlign === 'left' ? 'is-active' : ''} onMouseDown={e => { e.preventDefault(); updateCell({ align: 'left' }) }}><AlignLeft size={16} /></button>
@@ -408,8 +404,8 @@ export function TableBlock({ attributes, children, element }: { attributes: Reco
         </>}
         {columnLines.map((end, index) => { const start = index ? columnLines[index - 1] : 0; return <button key={`column-${index}`} className={`sk-table-axis-rail is-column ${axisMenu?.axis === 'column' && axisMenu.index === index ? 'is-active' : ''}`} aria-label={t("ui.columnValueActions", { 0: index + 1 })} style={{ left: start, width: end - start }} onPointerDown={event => { event.preventDefault(); event.stopPropagation() }} onClick={event => openAxisMenu('column', index, event)}><span /></button> })}
       </div>}
-      <div className="sk-table-resizers" contentEditable={false}>{Array.from({ length: columnCount }, (_, index) => { cumulative += effectiveWidths[index]; return <div key={index} className="sk-table-boundary is-column" role="separator" aria-label={t("ui.resizeColumnValue", { 0: index + 1 })} style={{ left: columnLines[index] === undefined ? cumulative : columnLines[index] }} onPointerDown={event => startResize(event, index)} onPointerMove={moveResize} onPointerUp={() => { resize.current = null }}><i /></div> })}</div>
-      <div className="sk-table-row-resizers" contentEditable={false}>{rowMetrics.map((row, index) => <div key={index} className="sk-table-boundary is-row" role="separator" aria-label={t("ui.resizeRowValue", { 0: index + 1 })} style={{ top: row.bottom }} onPointerDown={event => startRowResize(event, index)} onPointerMove={moveRowResize} onPointerUp={() => { rowResize.current = null }}><i /></div>)}</div>
+      <div className="sk-table-resizers" contentEditable={false}>{Array.from({ length: columnCount }, (_, index) => { cumulative += effectiveWidths[index]; return <div key={index} className="sk-table-boundary is-column" role="separator" aria-label={t("ui.resizeColumnValue", { 0: index + 1 })} style={{ zIndex: 12, touchAction: 'none', left: columnLines[index] === undefined ? cumulative : columnLines[index] }} onPointerDown={event => resize.start(event, 'column', index)}><i /></div> })}</div>
+      <div className="sk-table-row-resizers" contentEditable={false}>{rowMetrics.map((row, index) => <div key={index} className="sk-table-boundary is-row" role="separator" aria-label={t("ui.resizeRowValue", { 0: index + 1 })} style={{ touchAction: 'none', top: row.bottom }} onPointerDown={event => resize.start(event, 'row', index)}><i /></div>)}</div>
     </div></div>
     {contextMenu && <div className="sk-table-context-menu" contentEditable={false} style={{ left: contextMenu.left, top: contextMenu.top }} onPointerDown={event => event.stopPropagation()}>
       <div className="sk-table-context-heading"><span>{t("ui.cellActions")}</span><label>{t("ui.count")}<input type="number" min={1} max={20} value={batchCount} onChange={event => setBatchCount(Math.max(1, Math.min(20, Number(event.target.value) || 1)))} /></label></div>
