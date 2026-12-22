@@ -214,3 +214,42 @@ it('merges Mermaid code edits as text and keeps its multiline snapshot', () => {
     second.doc.destroy()
   }
 })
+
+it('tracks the first composed text in a restored blank cell without undoing peer edits', async () => {
+  let id = 0
+  const table = createTable(2, 2, () => 'blank-' + ++id)
+  const peer = new YjsDocument(new Y.Doc())
+  peer.initialize([table])
+  const local = new YjsDocument(new Y.Doc())
+  local.restore(Y.encodeStateAsUpdate(peer.doc))
+  const adapter = createYjsAdapter(local)
+  const editor = withRichBlocks(withHistory(createEditor()))
+  const disconnect = adapter.connect!(editor)
+  await Promise.resolve()
+  const edits: Uint8Array[] = []
+  local.onLocalUpdate(update => { edits.push(update); peer.applyRemoteUpdate(update) })
+  try {
+    adapter.setComposing!(true)
+    const draft = structuredClone(local.getValue())
+    cell(draft[0] as TableElement, 0, 0).children[0].children = [{ text: '你好' }]
+    peer.editText((cell(table, 1, 1).children[0] as RichElement).id, 0, 0, 'peer')
+    local.applyRemoteUpdate(Y.encodeStateAsUpdate(peer.doc))
+    expect(edits).toHaveLength(0)
+    adapter.onLocalChange!(draft, [])
+    adapter.setComposing!(false)
+    const check = (text: string) => {
+      expect(local.getValue()).toEqual(peer.getValue())
+      expect(Node.string(cell(peer.getValue()[0] as TableElement, 0, 0))).toBe(text)
+      expect(Node.string(cell(peer.getValue()[0] as TableElement, 1, 1))).toBe('peer')
+    }
+    check('你好')
+    editor.undo()
+    check('')
+    editor.redo()
+    check('你好')
+    expect(edits).toHaveLength(3)
+  } finally {
+    if (typeof disconnect === 'function') disconnect()
+    local.destroy(); peer.destroy(); local.doc.destroy(); peer.doc.destroy()
+  }
+})

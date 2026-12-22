@@ -1,4 +1,5 @@
 import { EditorColor } from './appearance'
+import { useMediaMove } from './mediaMove'
 import { MediaPreviewProvider } from './mediaPreview'
 import { InsertMenuContext } from './insertMenu'
 import { applyDocumentProjection } from './slateCommands'
@@ -17,7 +18,7 @@ import { insertPastedUrl } from './pasteUrl'
 import { parseTableClipboard, tableFromClipboard } from './table'
 import { BlockSelectionProvider, type BlockSelectMode } from './blockSelection'
 import { BLOCK_CLIPBOARD_MIME, cloneBlocksWithFreshIds, createBlockClipboardPayload, getClipboardFiles, parseBlockClipboard } from './clipboard'
-import type { EditorValue, RemoteEditorSelection, RichElement, RichTextEditorHandle, RichTextEditorProps } from './types'
+import type { EditorValue, RemoteEditorSelection, RichElement, RichTextEditorHandle, RichTextEditorProps, TableCellElement } from './types'
 import { EditorI18nProvider, composeEditorLanguage, editorHtmlLang } from './i18n'
 import { ResourceProvider, type ResourceRuntime } from './resources'
 import { createEditorCommands, createEditorQuery } from './api'
@@ -287,17 +288,43 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
     return Point.equals(start, Editor.start(editor, [])) && Point.equals(end, Editor.end(editor, []))
   }
 
+  const selectedCell = (at = editor.selection) => at && Editor.above<TableCellElement>(editor, {
+    at, match: node => Element.isElement(node) && node.type === 'table-cell',
+  })
+
+  const mediaMove = useMediaMove(editor, isReadOnly, firstLineTitle, revision, clearBlockSelection)
+  const handleMediaClipboard = (event: React.ClipboardEvent<HTMLDivElement>) => {
+    if (event.defaultPrevented || (event.target as HTMLElement).closest('input, textarea, select')) return
+    if (!editor.selection || Range.isExpanded(editor.selection) || selectAllRequested.current) return
+    const entry = Editor.void(editor, { at: editor.selection })
+    if (!entry || !isPreviewableMediaType(entry[0].type)) return
+    const [block] = entry
+    if (selectedBlockIds.length && (selectedBlockIds.length !== 1 || selectedBlockIds[0] !== block.id)) return
+    event.preventDefault()
+    event.clipboardData.setData(BLOCK_CLIPBOARD_MIME, JSON.stringify(createBlockClipboardPayload([block])))
+    event.clipboardData.setData('text/plain', block.type === 'attachment' ? block.name : block.type === 'image' ? block.alt ?? '' : Node.string(block))
+    if (event.type === 'cut' && !isReadOnly) {
+      deleteSelectedContent(editor, [], true)
+      clearBlockSelection()
+    }
+  }
   const handleCopy = (event: React.ClipboardEvent<HTMLDivElement>) => {
+    handleMediaClipboard(event)
     if (event.defaultPrevented) return
     const copyDocument = selectAllRequested.current || isEntireDocumentSelected()
     const selection = editor.selection
+    const cell = selectedCell()
     const edges = selection ? Range.edges(selection) : null
+    // Copy the blocks inside a cell without wrapping them in the parent table.
+    const wholeCell = cell && !selectedBlockIds.length && edges && !Point.equals(...edges) &&
+      Editor.isStart(editor, edges[0], cell[1]) && Editor.isEnd(editor, edges[1], cell[1])
     const from = edges?.[0].path[0] ?? 0; const to = edges?.[1].path[0] ?? from
     const spansTopLevelBlocks = Boolean(selection && Range.isExpanded(selection) && from !== to)
-    const selectedInsideTableStructure = Boolean(selection && Range.isExpanded(selection) && from === to && Element.isElement(editor.children[from]) && editor.children[from].type === 'table' && !Path.equals(edges![0].path.slice(0, 4), edges![1].path.slice(0, 4)))
-    if (!copyDocument && !selectedBlockIds.length && !spansTopLevelBlocks && !selectedInsideTableStructure) return
+    const selectedInsideTableStructure = Boolean(selection && Range.isExpanded(selection) && from === to && Element.isElement(editor.children[from]) && editor.children[from].type === 'table' && !cell)
+    if (!wholeCell && !copyDocument && !selectedBlockIds.length && !spansTopLevelBlocks && !selectedInsideTableStructure) return
     let blocks: RichElement[]
-    if (copyDocument) blocks = editor.children.filter(node => Element.isElement(node)) as RichElement[]
+    if (wholeCell) blocks = cell[0].children.filter(node => Element.isElement(node))
+    else if (copyDocument) blocks = editor.children.filter(node => Element.isElement(node)) as RichElement[]
     else if (selectedBlockIds.length) blocks = selectedBlocks()
     else {
       const fragment = Editor.fragment(editor, selection!)
@@ -334,9 +361,17 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
       return
     }
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a') {
-      selectAllRequested.current = true
+      // A click can move the DOM caret before Slate receives selectionchange.
+      const native = getSelection(ReactEditor.findDocumentOrShadowRoot(editor))
+      const range = native?.rangeCount ? ReactEditor.toSlateRange(editor, native, { exactMatch: false, suppressThrow: true }) : null
+      const cell = selectedCell(range ?? editor.selection)
+      selectAllRequested.current = !cell
       clearBlockSelection()
       document.dispatchEvent(new CustomEvent('sk:clear-table-range-selection'))
+      if (cell) {
+        event.preventDefault()
+        Transforms.select(editor, cell[1])
+      }
       return
     }
     const voidEntry = editor.selection && Editor.void(editor, { at: editor.selection })
@@ -531,7 +566,7 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
             Transforms.select(editor, Editor.end(editor, []))
             ReactEditor.focus(editor)
           }}>
-            <Editable aria-label={ariaLabel} className="sk-editable" decorate={decorate} renderElement={renderElement} renderLeaf={renderLeaf} placeholder={firstLineTitle ? undefined : resolvedPlaceholder} readOnly={isReadOnly} autoFocus={autoFocus} spellCheck onKeyDown={handleKeyDown} onBlur={() => collaboration?.presence?.publish(null)} onPointerDownCapture={() => { selectAllRequested.current = false }} onCopyCapture={handleCopy} onCopy={handleCopy} onPaste={handlePaste} />
+            <Editable aria-label={ariaLabel} className="sk-editable" decorate={decorate} renderElement={renderElement} renderLeaf={renderLeaf} placeholder={firstLineTitle ? undefined : resolvedPlaceholder} readOnly={isReadOnly} autoFocus={autoFocus} spellCheck onKeyDown={handleKeyDown} onBlur={() => collaboration?.presence?.publish(null)} onPointerDownCapture={event => { selectAllRequested.current = false; mediaMove.start(event) }} onClickCapture={mediaMove.suppressPreview} onCutCapture={handleMediaClipboard} onCopyCapture={handleCopy} onCopy={handleCopy} onPaste={handlePaste} />
             {headingSections.view}
           </div>
         </div>

@@ -62,6 +62,8 @@ Changing these props must not remount the editor or create a new document.
 
 Body headings can carry a list marker, to-do checkbox, or quote. After starting a heading with a Markdown shortcut such as `##` and Space, type `1.`, `-`, `[ ]`, or `>` and Space to apply the respective formatting. `1.` continues numbering from the previous numbered peer heading in the same section. Type a number above one to set a start explicitly.
 
+In a table, Ctrl+A or Cmd+A selects the content of the current cell. The cell toolbar appears after a rectangular selection ends. Drag a row or column boundary to preview a size and release to commit it once. Select an image, attachment, flowchart or mind map to copy it alone or drag it to another cell or paragraph. In collaborative editing, the first IME commit in a restored blank cell participates in local undo and redo.
+
 With `headingFolding` enabled, the chevron appears to the left of a body heading on hover or keyboard focus. It is visible on touch devices. The toggle folds the blocks before the next heading of the same or higher level. The first-line document title stays outside the sections.
 
 Edit-mode clicks set the heading's string `foldState` to `collapsed` or `expanded`. A heading without the property opens expanded. The existing `slate-kit` schema 3 adapter shares this ordinary Slate node change. Readonly toggles and `revealBlock(id)`, `scrollToBlock(id)`, and find reveal change the mounted view. An incoming change to that heading's stored state supersedes a local override.
