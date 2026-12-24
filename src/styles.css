@@ -292,12 +292,15 @@
 
 /* Table axes stay hidden on hover; they appear only while the caret or a cell range is in the table. */
 .sk-table-axis-controls { position: absolute; z-index: 12; inset: 0; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .12s, visibility .12s; }
-.sk-block-frame:has(+ .sk-block-table) { margin-bottom: 0; }
+.sk-block-frame:has(+ .sk-block-table),
+.sk-editable > .sk-block-paragraph:not(.is-heading-block):not(.is-list-block):not(.is-quote-block):has(+ .sk-block-table),
+.sk-block-frame:has(+ .sk-block-table) > .sk-code { margin-bottom: 0; }
 .sk-block-frame:has(+ .sk-block-table) > .sk-property-paragraph { margin-bottom: 0; }
 .sk-block-frame:has(+ .sk-block-table) :is(h1, h2, h3, h4, h5) { margin-bottom: 0; }
 .sk-block-frame.sk-block-table { margin-top: 0; }
-.sk-table-block { margin: 0; padding-top: 0; --table-controls-height: 26px; --table-axis-size: 10px; }
-.sk-table-row-axis-controls { position: absolute; z-index: 12; left: 0; top: var(--table-controls-height); width: 0; opacity: 0; visibility: hidden; pointer-events: none; }
+.sk-table-block { margin: 0; padding-top: 0; --table-controls-height: 16px; --table-axis-size: 10px; }
+/* The first insert button straddles the row and column layers. */
+.sk-table-row-axis-controls { position: absolute; z-index: 13; left: 0; top: var(--table-controls-height); width: 0; opacity: 0; visibility: hidden; pointer-events: none; }
 .sk-table-block.has-axis-menu .sk-table-axis-controls, .sk-table-block.has-active-cell .sk-table-row-axis-controls { opacity: 1; visibility: visible; }
 .sk-table-axis-rail { position: absolute; box-sizing: border-box; padding: 0; display: grid; place-items: center; pointer-events: auto; color: light-dark(#8f959e, var(--sk-dark-muted, #a3aab7)); background: light-dark(#f2f3f5, var(--sk-dark-raised, #22252a)); border: 1px solid light-dark(#d8dbe1, var(--sk-dark-line, #3b4048)); border-radius: 3px; cursor: pointer; transition: color .12s, background .12s, border-color .12s; }
 .sk-table-axis-rail:hover, .sk-table-axis-rail:focus-visible, .sk-table-axis-rail.is-active { color: light-dark(#245bdb, var(--sk-dark-blue, #9db3ff)); background: light-dark(#e8f3ff, var(--sk-dark-blue-bg, #263653)); border-color: light-dark(#8fb0ff, var(--sk-dark-blue-line, #556f9c)); outline: none; }
@@ -317,10 +320,12 @@
 .sk-table-insert-dot { position: absolute; z-index: 15; width: 12px; height: 12px; padding: 0; border: 0; border-radius: 50%; background: transparent; pointer-events: auto; display: grid; place-items: center; cursor: pointer; }
 .sk-table-insert-dot::before { content: ''; width: 3px; height: 3px; border-radius: 50%; background: light-dark(#b6bdc8, var(--sk-dark-blue-bg, #263653)); }
 .sk-table-insert-dot svg { display: none; }
-.sk-table-insert-dot.is-column { top: -22px; transform: translateX(-50%); }
+/* Center the 12px buttons on the rail so expanded targets stay in view. */
+.sk-table-insert-dot:is(.is-column, .is-corner-column) { top: calc(-6px - var(--table-axis-size) / 2); }
+.sk-table-insert-dot.is-column { transform: translateX(-50%); }
 .sk-table-insert-dot svg { width: 12px; height: 12px; }
 .sk-table-insert-dot.is-column:first-child { display: none; }
-.sk-table-insert-dot.is-corner-column { left: -6px; top: -22px; }
+.sk-table-insert-dot.is-corner-column { left: -6px; }
 .sk-table-insert-dot.is-row { left: -22px; transform: translateY(-50%); }
 .sk-table-insert-dot:hover, .sk-table-insert-dot:focus-visible { background: #3370ff; color: #fff; outline: none; }
 .sk-table-insert-dot.is-column:is(:hover, :focus-visible) { transform: translateX(-50%) scale(1.8); }
