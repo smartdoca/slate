@@ -100,3 +100,7 @@ In edit mode, click the diagram to select it and click again to open the image v
 The three views share a height based on the diagram and the available width. The preview scales the image to its column, and long source scrolls within the source pane.
 
 The native flowchart editor toolbar imports `flowchart LR` and `graph LR` source as an additions-only operation in the current draft. Its nodes, labels and connections remain editable with the native drawing tools.
+
+## Integration changes in 0.4.44
+
+Use blockOffset, slatePoint and selectionSegments for UTF-16 positions. Each registered atomic inline contributes one unit. The headless entry provides applyTextOperation, setDocumentTitle, restoreRichValue and visitMediaReferences. The editor entry provides insertAtomicInline, editAtomicInline, richPrint, paste helpers and selection geometry. Set data-compact-editor on an ancestor for narrow screens.

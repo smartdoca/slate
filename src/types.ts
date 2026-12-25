@@ -161,6 +161,7 @@ export interface EditorSelectionState {
 }
 
 export interface EditorCommands {
+  alignParagraph(align: Align): void
   columns(command: import('./columns').ColumnsCommand): void
   table(command: import('./tableCommands').TableCommand): void
   focus(): void
@@ -191,6 +192,7 @@ export interface EditorCommands {
 }
 
 export interface EditorQuery {
+  isAlignmentActive(align: Align): boolean
   isMarkActive(mark: keyof Omit<RichText, 'text'>): boolean
   isBlockActive(type: BlockType): boolean
   isLinkActive(): boolean
