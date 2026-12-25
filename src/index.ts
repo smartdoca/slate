@@ -24,3 +24,11 @@ export type { TableCommand } from './tableCommands'
 export { assertUniqueIds } from './ids'
 import './styles.css'
 export { FONT_FAMILIES } from './fonts'
+
+export * from './positions'
+export * from './caret'
+export * from './markdownPaste'
+
+export { insertAtomicInline, editAtomicInline } from './api'
+
+export * as richPrint from './print'

@@ -15,3 +15,10 @@ export type * from './types'
 export { reduceTableCommand } from './tableCommands'
 export type { TableCommand } from './tableCommands'
 export { assertUniqueIds } from './ids'
+
+export * from './positions'
+export { findEditorText, replaceAllEditorText } from './search'
+
+export * from './modelOperations'
+
+export { visitMediaReferences } from './mediaReferences'
