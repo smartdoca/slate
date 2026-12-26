@@ -3,6 +3,7 @@ import { act, createElement, createRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Editor, Transforms } from 'slate'
 import { afterEach, expect, it, vi } from 'vitest'
+import { visibleTextRangeRects, revealTableTextRange } from './caret'
 import { createTableBlock } from './api'
 import { RichTextEditor } from './RichTextEditor'
 import type { EditorMode, RichTextEditorHandle, TableCellElement, TableRowElement } from './types'
@@ -74,7 +75,7 @@ it('opens cell commands explicitly at a touch caret and inserts a row there', as
   await pointer(cells[0], 'pointerdown', 'touch')
   await pointer(cells[0], 'pointerup', 'touch')
   expect(actions()).toBeTruthy()
-  await pointer(actions()!, 'pointerdown', 'touch')
+  expect((await pointer(actions()!, 'pointerdown', 'touch')).defaultPrevented).toBe(false)
   await pointer(actions()!, 'click', 'touch')
   expect(menu()).toBeTruthy()
   await pointer(menu()!.querySelector('button')!, 'click', 'touch')
@@ -122,14 +123,43 @@ it('reveals a right-edge caret inside the scroller when the touch action appears
 })
 
 it('opens above the touch row when the keyboard leaves too little space below its caret handle', async () => {
-  vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), { offsetLeft: 0, offsetTop: 0, width: 360, height: 560 }))
+  const viewport = Object.assign(new EventTarget(), { offsetLeft: 0, offsetTop: 0, width: 360, height: 825 })
+  vi.stubGlobal('visualViewport', viewport)
   const { cells, actions, menu } = await mount()
   await pointer(cells[0], 'pointerdown', 'touch')
   await pointer(cells[0], 'pointerup', 'touch')
   actions()!.getBoundingClientRect = () => new DOMRect(308, 340, 36, 36)
   await pointer(actions()!, 'click', 'touch')
   const popup = menu() as HTMLElement
+  expect(parseFloat(popup.style.top)).toBeGreaterThan(376)
+  // The keyboard can appear after the user has already tapped the ellipsis.
+  viewport.height = 470
+  await act(async () => { viewport.dispatchEvent(new Event('resize')) })
   expect(popup.style.transform).toBe('translateY(-100%)')
   expect(parseFloat(popup.style.top)).toBeLessThan(340)
   expect(parseFloat(popup.style.maxHeight)).toBeLessThan(parseFloat(popup.style.top))
+})
+
+it('clips offscreen text highlights and reveals them only in the table scrollport', async () => {
+  const { host, editor } = await mount()
+  const scroll = host.querySelector<HTMLElement>('.sk-table-scroll')!
+  scroll.getBoundingClientRect = () => new DOMRect(10, 20, 200, 320)
+  const before = globalThis.Range.prototype.getClientRects
+  globalThis.Range.prototype.getClientRects = () => [new DOMRect(380 - scroll.scrollLeft, 40, 45, 16)] as unknown as DOMRectList
+  try {
+    const range = Editor.range(editor, [0, 0, 0, 0])
+    expect(visibleTextRangeRects(editor, range)).toEqual([])
+    scroll.scrollLeft = 180
+    expect(visibleTextRangeRects(editor, range)[0].width).toBe(10)
+    revealTableTextRange(editor, range)
+    expect(scroll.scrollLeft).toBeGreaterThan(215)
+    expect(visibleTextRangeRects(editor, range)[0].width).toBe(45)
+    expect(host.scrollLeft).toBe(0)
+    const offset = scroll.scrollLeft
+    revealTableTextRange(editor, range)
+    expect(scroll.scrollLeft).toBe(offset)
+  } finally {
+    if (before) globalThis.Range.prototype.getClientRects = before
+    else Reflect.deleteProperty(globalThis.Range.prototype, 'getClientRects')
+  }
 })

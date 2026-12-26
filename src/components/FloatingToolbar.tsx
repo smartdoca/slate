@@ -43,6 +43,12 @@ export function FloatingToolbar({ actions, readOnly = false }: { actions?: Edito
   const ref = useRef<HTMLDivElement>(null)
   const savedSelection = useRef<Range | null>(null)
   const tableRangeActive = useRef(false)
+  // Slate throttles model updates. The last one can arrive after both
+  // pointerup and the final native selectionchange.
+  const refreshSelection = useRef<(() => void) | null>(null)
+  useEffect(() => {
+    if (hasActions && !standalone) refreshSelection.current?.()
+  }, [editor.selection, hasActions, standalone])
   const [visible, setVisible] = useState(false)
   const positionLocked = useRef(false)
   const [panel, setPanel] = useState<'font' | 'size' | 'color' | 'background' | 'link' | null>(null)
@@ -114,6 +120,7 @@ export function FloatingToolbar({ actions, readOnly = false }: { actions?: Edito
       setVisible(true)
     }
     const schedule = (force = false) => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => update(force)) }
+    refreshSelection.current = schedule
     const updateTableRange = (event: Event) => {
       tableRangeActive.current = Boolean((event as CustomEvent<{ active?: boolean }>).detail?.active)
       if (tableRangeActive.current) setVisible(false)
@@ -178,6 +185,7 @@ export function FloatingToolbar({ actions, readOnly = false }: { actions?: Edito
     if (dock) observer?.observe(dock)
     schedule()
     return () => {
+      refreshSelection.current = null
       cancelAnimationFrame(frame)
       document.removeEventListener('selectionchange', selectionChanged)
       document.removeEventListener('pointerdown', startPointerSelection, true)
@@ -217,9 +225,9 @@ export function FloatingToolbar({ actions, readOnly = false }: { actions?: Edito
   const activeMarks = (Editor.marks(editor) || {}) as Partial<RichText>
   const extension = visible && context && actions?.render(context)
   if (standalone && typeof document === 'undefined') return null
+  // Cancel focus on mousedown only. Cancelling pointerdown also drops WebKit's tap click.
   if (standalone) return createPortal(
     <div ref={ref} className={`sk-selection-actions${compact ? ' is-compact' : ''}`} hidden={!extension}
-      onPointerDown={event => { if (compact) event.preventDefault() }}
       onMouseDown={event => event.preventDefault()}>
       {extension}
     </div>, document.body,

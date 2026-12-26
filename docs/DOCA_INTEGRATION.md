@@ -91,6 +91,8 @@ presence 必须由 Doca 注入 `YjsPresenceBridge`。身份键是随机且每标
 
 文本选区扩展通过 `selectionActions.render` 提供。编辑器负责选区、浮栏和触屏表格，Doca 注入评论、复制或助手操作，根据权限和页面来源决定可用性。窄屏使用 `compact: true` 和 `data-compact-editor`，`bottomBoundary` 可返回页面底部工具栏。代码输入框和媒体选择不属于文本插槽。
 
+文字批注绘制在表格滚动层之外时使用 `visibleTextRangeRects(editor, range)`，它将单个文本块的矩形裁剪到表内可见区域。点击批注时调用 `revealTableTextRange(editor, range)`，只在表格内部横向移动，不改变选择、焦点或页面纵向位置。
+
 对选区进行异步操作时保存回调中的 `match`。它来自同一块内的有序 Slate Range，包含块 ID、UTF-16 偏移和修订号。宿主确认并复核评论及权限后使用 `replace`，对空目标或已失效的目标要求用户重选。选区文字可能在同一段中重复且互相重叠，不能从全文查找推断原范围。
 
 固定工具栏和内置悬浮工具栏调用同一个 `RichTextEditorHandle.commands/query`。普通按钮在 `onMouseDown` 阻止默认聚焦；需要弹窗时先调用 `retainSelection()`，完成命令后 `dispose()`。保存状态变化只更新宿主 UI。

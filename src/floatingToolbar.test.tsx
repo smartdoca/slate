@@ -261,6 +261,11 @@ it.each(['edit', 'readonly'] as const)('renders compact actions for a native %s 
     const button = document.querySelector('.sk-selection-actions button')
     expect(button?.textContent).toBe('selected:7')
     expect(button?.closest('.sk-floating')).toBeNull()
+    const press = new MouseEvent('pointerdown', { bubbles: true, cancelable: true })
+    Object.assign(press, { pointerType: 'touch' })
+    await act(async () => { button!.dispatchEvent(press) })
+    expect(press.defaultPrevented).toBe(false)
+    expect(button!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))).toBe(false)
     await act(async () => {
       selection.collapse(node, 7)
       document.dispatchEvent(new Event('selectionchange'))
@@ -290,4 +295,27 @@ it("places selection actions within the visible window as the keyboard moves", (
   expect(selectionMenuTop(385, 410, 160, 400, 50)).toBeLessThanOrEqual(245)
   expect(selectionMenuTop(280, 304, 0, 600, 50)).toBeGreaterThanOrEqual(336)
   expect(selectionMenuTop(10, 40, 0, 390, 50)).toBeGreaterThanOrEqual(40)
+})
+
+it('refreshes desktop actions when the model catches up after pointer release', async () => {
+  await withSelectionToolbar(async (editor, editable, toolbar) => {
+    await act(async () => {
+      editable.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }))
+      document.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }))
+      await nextFrame()
+    })
+    expect(toolbar.classList.contains('is-visible')).toBe(false)
+    // No second native selectionchange follows Slate's throttled update.
+    const stop = (event: Event) => event.stopImmediatePropagation()
+    document.addEventListener('selectionchange', stop, true)
+    try {
+      await act(async () => {
+        Transforms.select(editor, { anchor: { path: [0, 0], offset: 7 }, focus: { path: [0, 0], offset: 15 } })
+      })
+      await act(async () => { await nextFrame() })
+    } finally {
+      document.removeEventListener('selectionchange', stop, true)
+    }
+    expect(toolbar.querySelector('output')?.textContent).toBe('selected')
+  }, { selectionActions: { render: ({ text }) => createElement('output', null, text) } })
 })

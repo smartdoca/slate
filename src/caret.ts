@@ -105,6 +105,43 @@ export function selectedTextRange(
 export function textRangeRects(editor: RichEditor, range: Range) {
   return Array.from(ReactEditor.toDOMRange(editor, range).getClientRects());
 }
+
+// A host overlay is outside the table and does not inherit its clipping.
+function tableScrollport(range: globalThis.Range) {
+  const node = range.commonAncestorContainer;
+  const element = node.nodeType === 1 ? node as Element : node.parentElement;
+  return element?.closest<HTMLElement>(".sk-table-scroll");
+}
+
+export function visibleTextRangeRects(editor: RichEditor, range: Range) {
+  const dom = ReactEditor.toDOMRange(editor, range);
+  const rects = Array.from(dom.getClientRects());
+  const bounds = tableScrollport(dom)?.getBoundingClientRect();
+  if (!bounds) return rects;
+  return rects.flatMap(rect => {
+    const left = Math.max(bounds.left, rect.left);
+    const top = Math.max(bounds.top, rect.top);
+    const width = Math.min(bounds.right, rect.right) - left;
+    const height = Math.min(bounds.bottom, rect.bottom) - top;
+    return width > 0 && height > 0 ? [new DOMRect(left, top, width, height)] : [];
+  });
+}
+
+/** Reveal a table quote without moving focus, the selection or the host page. */
+export function revealTableTextRange(editor: RichEditor, range: Range) {
+  const dom = ReactEditor.toDOMRange(editor, range);
+  const scroll = tableScrollport(dom);
+  if (!scroll) return;
+  const rect = Array.from(dom.getClientRects()).find(r => r.width > 0);
+  if (!rect) return;
+  const bounds = scroll.getBoundingClientRect();
+  const left = rect.left - bounds.left;
+  const right = rect.right - bounds.right;
+  if (left < 0 || right > 0) {
+    scroll.scrollLeft += left < 0 || rect.width >= bounds.width - 16 ? left - 8 : right + 8;
+  }
+}
+
 export function textCaret(editor: RichEditor, focus: Point) {
   const r = textRangeRects(editor, { anchor: focus, focus })[0];
   if (r?.height) return r;

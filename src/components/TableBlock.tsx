@@ -97,7 +97,26 @@ export function TableBlock({ attributes, children, element }: { attributes: Reco
   const [rowMetrics, setRowMetrics] = useState<Array<{ top: number; bottom: number; height: number }>>([])
   const [hoveredCell, setHoveredCell] = useState<CellPoint | null>(null)
   const [axisMenu, setAxisMenu] = useState<{ axis: 'column' | 'row'; index: number } | null>(null)
-  const [contextMenu, setContextMenu] = useState<{ style: CSSProperties; point: CellPoint } | null>(null)
+  const [contextMenu, setContextMenu] = useState<{ style: CSSProperties; point: CellPoint; touchAnchor?: DOMRect } | null>(null)
+  const menuAnchor = contextMenu?.touchAnchor
+  useLayoutEffect(() => {
+    if (!menuAnchor) return
+    // A touch menu may open while the software keyboard is still animating.
+    const measure = () => {
+      const caret = tableCaretRect(scrollRef.current) ?? menuAnchor
+      const style = cellMenuPosition(menuAnchor.left, menuAnchor.bottom, caret)
+      setContextMenu(current => current?.touchAnchor === menuAnchor ? { ...current, style } : current)
+    }
+    const viewport = window.visualViewport
+    window.addEventListener('resize', measure)
+    viewport?.addEventListener('resize', measure)
+    viewport?.addEventListener('scroll', measure)
+    return () => {
+      window.removeEventListener('resize', measure)
+      viewport?.removeEventListener('resize', measure)
+      viewport?.removeEventListener('scroll', measure)
+    }
+  }, [menuAnchor])
   const [batchCount, setBatchCount] = useState(1)
   const [insertHover, setInsertHover] = useState<{ axis: 'row' | 'column'; index: number } | null>(null)
   const columnCount = element.columns.length
@@ -286,7 +305,7 @@ export function TableBlock({ attributes, children, element }: { attributes: Reco
   const tableWidth = effectiveWidths.reduce((sum, width) => sum + width, 0); let cumulative = 0
   const openCellMenu = (point: CellPoint, x: number, y: number, touchAnchor?: DOMRect) => {
     resetSelection(); setHoveredCell(point); setBatchCount(1)
-    setContextMenu({ point, style: cellMenuPosition(x, y, touchAnchor) })
+    setContextMenu({ point, touchAnchor, style: cellMenuPosition(x, y, touchAnchor && (tableCaretRect(scrollRef.current) ?? touchAnchor)) })
   }
   const openAxisMenu = (axis: 'column' | 'row', index: number, event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation()
@@ -451,12 +470,13 @@ export function TableBlock({ attributes, children, element }: { attributes: Reco
     {showCellActions &&
       <button type="button" className="sk-table-cell-actions" contentEditable={false} aria-label={t('ui.cellActions')} aria-expanded={Boolean(contextMenu)}
         style={{ top: `calc(var(--table-controls-height) + ${rowMetrics[touchCell.row]?.top ?? 0}px)` }}
-        onPointerDown={event => { event.preventDefault(); event.stopPropagation() }}
+        onPointerDown={event => event.stopPropagation()}
+        onMouseDown={event => event.preventDefault()}
         onClick={event => {
           event.stopPropagation()
           if (contextMenu) { setContextMenu(null); return }
           const rect = event.currentTarget.getBoundingClientRect()
-          openCellMenu(touchCell, rect.left, rect.bottom, tableCaretRect(scrollRef.current) ?? rect)
+          openCellMenu(touchCell, rect.left, rect.bottom, rect)
         }}><Ellipsis size={20} /></button>}
     {contextMenu && !readOnly && <div className="sk-table-context-menu" contentEditable={false} style={contextMenu.style} onPointerDown={event => event.stopPropagation()}>
       <div className="sk-table-context-heading"><span>{t("ui.cellActions")}</span><label>{t("ui.count")}<input type="number" min={1} max={20} value={batchCount} onChange={event => setBatchCount(Math.max(1, Math.min(20, Number(event.target.value) || 1)))} /></label></div>
