@@ -29,6 +29,7 @@ export function Editor() {
 
 | Prop | Type | Role |
 |---|---|---|
+| `selectionActions` | `EditorSelectionActions` | Extra text actions in the formatting bar or a standalone compact or read-only menu. |
 | `insertMenu` | `readonly BlockType[]` | Limits slash and block insert menus. Omitted means every block. It does not restrict the schema or clipboard. |
 | `ariaLabel` | `string` | Accessible name of the editable surface. |
 | `firstLineTitle` | `boolean` | Keeps the first block as a title. Enter then creates a paragraph. |
@@ -57,6 +58,25 @@ export function Editor() {
 | `plugins` | `EditorPlugin[]` | Slate element, leaf, inline, and void extensions. |
 
 Changing these props must not remount the editor or create a new document.
+
+## Text selection and touch tables
+
+Set `compact` to show only the supplied actions. Read-only mode supports native text selections. The editor waits for selection gestures to end, positions the menu and keeps the selection. Supply a `bottomBoundary` callback returning the host dock to avoid covering it. On narrow screens combine compact actions with `data-compact-editor` on an ancestor.
+
+The render callback receives `range`, `text`, `match`, `readOnly` and `compact`. After confirmation, pass a non-null `match` to `handle.replace(match, replacement)`. It identifies the exact occurrence, even when text overlaps another occurrence. Cross-block, code and atomic selections have no replacement target. A read-only editor or a content revision rejects replacement with `false`. Ask for a new selection if the document changed.
+
+On touch screens, long-press a word to select it or tap a cell and use the ellipsis for cell actions. Wide tables scroll locally. Mouse users retain right-click and drag selection.
+
+```tsx
+<RichTextEditor
+  selectionActions={{
+    compact: true,
+    render: ({ text }) => (
+      <button type="button" onClick={() => navigator.clipboard.writeText(text)}>Copy</button>
+    ),
+  }}
+/>
+```
 
 ## Heading sections and code selection
 

@@ -44,6 +44,15 @@
 .sk-heading-grid, .sk-quick-grid { padding: 3px 4px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }.sk-heading-grid button, .sk-quick-grid button { height: 31px; padding: 0; justify-content: center; border: 1px solid light-dark(#dee0e3, var(--sk-dark-line, #3b4048)); }.sk-align-grid { grid-template-columns: repeat(3, 34px); margin-top: 3px; padding-top: 7px; border-top: 1px solid light-dark(#f0f0f0, var(--sk-dark-subtle, #30343b)); }
 .sk-context-title { padding: 7px 8px 10px; display: flex; align-items: flex-start; gap: 9px; color: light-dark(#4e5969, var(--sk-dark-secondary, #c2c7d1)); }.sk-context-title span { min-width: 0; }.sk-context-title b, .sk-context-title small { display: block; }.sk-context-title b { font-size: 13px; }.sk-context-title small { margin-top: 2px; overflow: hidden; color: light-dark(#8f959e, var(--sk-dark-muted, #a3aab7)); font-size: 11px; white-space: nowrap; text-overflow: ellipsis; }.sk-card-colors { padding: 4px 8px 8px; display: flex; gap: 8px; }.sk-card-colors button { width: 28px; height: 28px; border: 1px solid rgba(31,35,41,.08); border-radius: 50%; }
 .sk-context-hint { margin: 2px 8px 8px; padding: 8px 10px; color: light-dark(#646a73, var(--sk-dark-secondary, #c2c7d1)); background: light-dark(#f5f6f7, var(--sk-dark-raised, #22252a)); border-radius: 6px; font-size: 12px; line-height: 1.5; }
+.sk-selection-actions {
+  position: fixed; z-index: 50; box-sizing: border-box; width: max-content; max-width: calc(100vw - 16px);
+  transform: translate(-50%, -100%); padding: 4px; border-radius: 7px; user-select: none;
+  border: 1px solid light-dark(#dee0e3, var(--sk-dark-line, #3b4048));
+  background: light-dark(#fff, var(--sk-dark-surface, #1b1d20)); box-shadow: 0 4px 16px #1f232920;
+}
+.sk-selection-actions:not([hidden]) { display: flex; align-items: center; }
+.sk-selection-actions[data-placement="below"], .sk-selection-actions.is-compact { transform: translateX(-50%); }
+.sk-selection-actions.is-compact { z-index: 110; padding: 2px; border-radius: 12px; }
 .sk-floating { position: fixed; z-index: 50; padding: 5px; display: none; align-items: center; transform: translate(-50%, -100%); background: light-dark(#fff, var(--sk-dark-surface, #1b1d20)); border: 1px solid light-dark(#e5e6eb, var(--sk-dark-subtle, #30343b)); border-radius: 9px; box-shadow: 0 8px 28px rgba(31,35,41,.18); }.sk-floating[data-placement="below"] { transform: translate(-50%, 0); }.sk-floating.is-visible { display: flex; }
 .sk-color-button { position: relative; }.sk-color-button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .sk-mark-dropdown { position: relative; }
@@ -299,6 +308,14 @@
 .sk-block-frame:has(+ .sk-block-table) :is(h1, h2, h3, h4, h5) { margin-bottom: 0; }
 .sk-block-frame.sk-block-table { margin-top: 0; }
 .sk-table-block { margin: 0; padding-top: 0; --table-controls-height: 16px; --table-axis-size: 10px; }
+/* A touch caret gets its own action target, outside the text and resize handles. */
+.sk-table-block:has(> .sk-table-cell-actions) { box-sizing: border-box; padding-right: 40px; }
+.sk-table-cell-actions {
+  position: absolute; right: 0; z-index: 13; display: grid; place-items: center; width: 36px; height: 36px;
+  padding: 0; border: 0; border-radius: 8px; cursor: pointer;
+  color: light-dark(#245bdb, var(--sk-dark-blue, #9db3ff)); background: light-dark(#edf3ff, var(--sk-dark-blue-bg, #263653));
+}
+.sk-table-context-menu { overflow-y: auto; overscroll-behavior: contain; }
 /* The first insert button straddles the row and column layers. */
 .sk-table-row-axis-controls { position: absolute; z-index: 13; left: 0; top: var(--table-controls-height); width: 0; opacity: 0; visibility: hidden; pointer-events: none; }
 .sk-table-block.has-axis-menu .sk-table-axis-controls, .sk-table-block.has-active-cell .sk-table-row-axis-controls { opacity: 1; visibility: visible; }
@@ -1148,8 +1165,12 @@
 [data-compact-editor] .sk-table-block,
 [data-compact-editor] .sk-table-scroll {
   display: block; width: 100% !important; max-width: 100% !important; min-width: 0 !important; margin-left: 0 !important;
-  padding-left: 0 !important; overflow-x: auto !important; overflow-y: hidden !important;
+  box-sizing: border-box; padding-left: 0 !important; touch-action: pan-x pan-y pinch-zoom;
 }
+/* Keep clipping on the inner scroller only. The corner control spans the zero-width row rail. */
+[data-compact-editor] .sk-table-scroll { overflow-x: auto !important; overflow-y: hidden !important; }
+[data-compact-editor] .sk-table-canvas,
+[data-compact-editor] .sk-table-insert-dot.is-corner-column { max-width: none; }
 [data-compact-editor] .sk-table-block table { width: max-content !important; min-width: 100% !important; max-width: none !important; table-layout: auto !important; }
 [data-compact-editor] .sk-table-block td,
 [data-compact-editor] .sk-table-block th {
@@ -1175,5 +1196,4 @@
 }
 [data-compact-editor] .sk-block-gutter,
 [data-compact-editor] .sk-block-menu,
-[data-compact-editor] .sk-floating,
 [data-compact-editor] .sk-floating {display:none !important;}

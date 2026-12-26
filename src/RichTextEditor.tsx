@@ -53,7 +53,7 @@ import { FormulaContext } from './formula'
 
 const ATOMIC_COPY_TYPES = new Set<RichElement['type']>(['columns', 'formula', 'table', 'image', 'video', 'flowchart', 'mindmap', 'attachment', 'card', 'code-block', 'divider'])
 
-export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorProps>(function RichTextEditor({ insertMenu, ariaLabel, initialValue = defaultValue, value, onChange, placeholder, titlePlaceholder, bodyPlaceholder, mode = 'edit', colorMode = 'light', autoFocus = false, className = '', largeDocumentThreshold = 300, collaboration, resources, onAttachmentPreview, onMediaPreview, comments, formulaRenderer, firstLineTitle = false, headingFolding = false, locale, messages, language, onOutlineChange, onReady, onUploadStateChange, plugins = EMPTY_PLUGINS }, forwardedRef) {
+export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorProps>(function RichTextEditor({ selectionActions, insertMenu, ariaLabel, initialValue = defaultValue, value, onChange, placeholder, titlePlaceholder, bodyPlaceholder, mode = 'edit', colorMode = 'light', autoFocus = false, className = '', largeDocumentThreshold = 300, collaboration, resources, onAttachmentPreview, onMediaPreview, comments, formulaRenderer, firstLineTitle = false, headingFolding = false, locale, messages, language, onOutlineChange, onReady, onUploadStateChange, plugins = EMPTY_PLUGINS }, forwardedRef) {
   const uiLanguage = useMemo(() => composeEditorLanguage({ locale, language, messages }), [locale, language, messages])
   const firstLineTitleRef = useRef(firstLineTitle)
   firstLineTitleRef.current = firstLineTitle
@@ -570,7 +570,8 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
             {headingSections.view}
           </div>
         </div>
-        {!isReadOnly && <><FloatingToolbar /><SlashMenu /></>}
+        {(!isReadOnly || selectionActions) && <FloatingToolbar actions={selectionActions} readOnly={isReadOnly} />}
+        {!isReadOnly && <SlashMenu />}
       </BlockSelectionProvider>
       </MediaPreviewProvider>
       </ResourceProvider>
