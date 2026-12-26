@@ -277,7 +277,26 @@ export interface EditorComments<TAnchor = unknown> {
   onAnchorClick?(id: string): void
 }
 
+/** A snapshot for host actions. Only match can be passed to replace(). */
+export interface EditorSelectionContext {
+  range: Range
+  text: string
+  match: Extract<EditorFindMatch, { kind: 'text' }> | null
+  readOnly: boolean
+  compact: boolean
+}
+
+export interface EditorSelectionActions {
+  /** Show only these actions instead of the desktop formatting bar. */
+  compact?: boolean
+  /** Upper edge of a host dock that obscures the bottom of the viewport. */
+  bottomBoundary?: () => HTMLElement | null
+  render(context: EditorSelectionContext): ReactElement | null
+}
+
 export interface RichTextEditorProps {
+  /** Additional text actions, including in readonly mode. */
+  selectionActions?: EditorSelectionActions
   /** Controls the document display and controls. Defaults to light. */
   colorMode?: 'light' | 'dark'
   /** Optional insertion-menu allowlist (slash and block menus). Omit for all blocks.

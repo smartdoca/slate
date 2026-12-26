@@ -3,10 +3,11 @@ import { act, createElement, createRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Editor, Node, Transforms } from 'slate'
 import { expect, it, vi } from 'vitest'
+import { selectionMenuTop } from './components/FloatingToolbar'
 import { RichTextEditor } from './RichTextEditor'
-import type { RichTextEditorHandle } from './types'
+import type { RichTextEditorHandle, RichTextEditorProps } from './types'
 
-async function withSelectionToolbar(run: (editor: RichTextEditorHandle['editor'], editable: HTMLElement, toolbar: HTMLElement) => Promise<void>) {
+async function withSelectionToolbar(run: (editor: RichTextEditorHandle['editor'], editable: HTMLElement, toolbar: HTMLElement) => Promise<void>, props: Partial<RichTextEditorProps> = {}) {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
   Object.defineProperty(globalThis.Range.prototype, 'getBoundingClientRect', {
@@ -19,7 +20,7 @@ async function withSelectionToolbar(run: (editor: RichTextEditorHandle['editor']
   const ref = createRef<RichTextEditorHandle>()
   try {
     await act(async () => root.render(createElement(RichTextEditor, {
-      ref,
+      ref, ...props,
       initialValue: [{ type: 'paragraph', id: 'paragraph', children: [{ text: 'before selected after' }] }],
     })))
     const editable = host.querySelector<HTMLElement>('[data-slate-editor]')!
@@ -246,4 +247,75 @@ it('keeps the link field open while a URL is pasted into it', async () => {
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
   }
+})
+
+it.each(['edit', 'readonly'] as const)('renders compact actions for a native %s selection and clears on collapse', async mode => {
+  await withSelectionToolbar(async (_editor, editable) => {
+    const node = editable.querySelector('[data-slate-string]')!.firstChild!
+    const selection = window.getSelection()!
+    await act(async () => {
+      selection.setBaseAndExtent(node, 15, node, 7)
+      document.dispatchEvent(new Event('selectionchange'))
+      await nextFrame()
+    })
+    const button = document.querySelector('.sk-selection-actions button')
+    expect(button?.textContent).toBe('selected:7')
+    expect(button?.closest('.sk-floating')).toBeNull()
+    const press = new MouseEvent('pointerdown', { bubbles: true, cancelable: true })
+    Object.assign(press, { pointerType: 'touch' })
+    await act(async () => { button!.dispatchEvent(press) })
+    expect(press.defaultPrevented).toBe(false)
+    expect(button!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))).toBe(false)
+    await act(async () => {
+      selection.collapse(node, 7)
+      document.dispatchEvent(new Event('selectionchange'))
+      await nextFrame()
+    })
+    expect(document.querySelector('.sk-selection-actions button')).toBeNull()
+  }, { mode, selectionActions: {
+    compact: true,
+    render: ({ text, match }) => createElement('button', null, text + ':' + match?.start),
+  } })
+})
+
+it('adds actions to the desktop toolbar without replacing formatting', async () => {
+  await withSelectionToolbar(async (editor, _editable, toolbar) => {
+    await act(async () => {
+      Transforms.select(editor, { anchor: { path: [0, 0], offset: 7 }, focus: { path: [0, 0], offset: 15 } })
+      document.dispatchEvent(new Event('selectionchange'))
+      await nextFrame()
+    })
+    expect(toolbar.querySelector('output')?.textContent).toBe('selected')
+    expect(toolbar.querySelectorAll('button').length).toBeGreaterThan(5)
+  }, { selectionActions: { render: ({ text }) => createElement('output', null, text) } })
+})
+
+it("places selection actions within the visible window as the keyboard moves", () => {
+  expect(selectionMenuTop(180, 202, 160, 400, 50)).toBeGreaterThan(202)
+  expect(selectionMenuTop(385, 410, 160, 400, 50)).toBeLessThanOrEqual(245)
+  expect(selectionMenuTop(280, 304, 0, 600, 50)).toBeGreaterThanOrEqual(336)
+  expect(selectionMenuTop(10, 40, 0, 390, 50)).toBeGreaterThanOrEqual(40)
+})
+
+it('refreshes desktop actions when the model catches up after pointer release', async () => {
+  await withSelectionToolbar(async (editor, editable, toolbar) => {
+    await act(async () => {
+      editable.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }))
+      document.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }))
+      await nextFrame()
+    })
+    expect(toolbar.classList.contains('is-visible')).toBe(false)
+    // No second native selectionchange follows Slate's throttled update.
+    const stop = (event: Event) => event.stopImmediatePropagation()
+    document.addEventListener('selectionchange', stop, true)
+    try {
+      await act(async () => {
+        Transforms.select(editor, { anchor: { path: [0, 0], offset: 7 }, focus: { path: [0, 0], offset: 15 } })
+      })
+      await act(async () => { await nextFrame() })
+    } finally {
+      document.removeEventListener('selectionchange', stop, true)
+    }
+    expect(toolbar.querySelector('output')?.textContent).toBe('selected')
+  }, { selectionActions: { render: ({ text }) => createElement('output', null, text) } })
 })

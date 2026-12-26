@@ -29,6 +29,7 @@ export function Editor() {
 
 | Prop | 类型 | 作用 |
 |---|---|---|
+| `selectionActions` | `EditorSelectionActions` | 桌面格式栏附加操作，窄屏和只读时单独显示。 |
 | `insertMenu` | `readonly BlockType[]` | 限制斜杠菜单和块菜单。省略时包含全部块。不限制 schema 或剪贴板。 |
 | `ariaLabel` | `string` | 编辑区的无障碍名称。 |
 | `firstLineTitle` | `boolean` | 首块保持为标题，回车后新建段落。 |
@@ -55,6 +56,25 @@ export function Editor() {
 | `plugins` | `EditorPlugin[]` | Slate 元素、叶子、行内和 void 扩展。 |
 
 修改这些 props 不能重建编辑器，也不能新建文档。
+
+## 文本选区和触控表格
+
+设置 `compact` 后只显示宿主提供的操作。阅读模式支持浏览器选区。编辑器负责拖选结束时机、定位和保持选区。宿主可用 `bottomBoundary` 返回键盘工具栏元素。窄屏页面可在祖先元素设置 `data-compact-editor`，并启用紧凑选区操作。
+
+`render` 收到 `range`、`text`、`match`、`readOnly` 和 `compact`。用户确认后可将非空的 `match` 交给 `handle.replace(match, replacement)`，它精确指向原选区，包括重复文字中的重叠选段。跨块、代码或包含原子节点时没有替换目标。只读或正文已变时替换返回 `false`，需要重新选择。
+
+触屏长按单元格文字使用系统选词，点入单元格可通过右侧省略号打开操作。宽表可在表内横滑。鼠标继续使用右键和拖选。
+
+```tsx
+<RichTextEditor
+  selectionActions={{
+    compact: true,
+    render: ({ text }) => (
+      <button type="button" onClick={() => navigator.clipboard.writeText(text)}>复制</button>
+    ),
+  }}
+/>
+```
 
 ## 标题折叠与代码选区
 

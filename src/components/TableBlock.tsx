@@ -1,11 +1,11 @@
 import { useTableResize } from './useTableResize'
 import { displayColor, useEditorColor } from '../appearance'
 import { useEditorI18n } from '../i18n'
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { Editor, Element, Node, Path, Range, Text, Transforms } from 'slate'
 import { DOMEditor } from 'slate-dom'
 import { useSlateStatic, useSlateSelector, useReadOnly } from 'slate-react'
-import { AlignCenter, AlignLeft, AlignRight, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, Bold, Code2, Italic, Merge, PaintBucket, Palette, Plus, SplitSquareHorizontal, Strikethrough, Trash2, Underline } from 'lucide-react'
+import { AlignCenter, AlignLeft, AlignRight, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, Bold, Code2, Ellipsis, Italic, Merge, PaintBucket, Palette, Plus, SplitSquareHorizontal, Strikethrough, Trash2, Underline } from 'lucide-react'
 import type { RichText, TableCellElement, TableElement, TableRowElement } from '../types'
 import { TABLE_CLIPBOARD_MIME, boundsOf, cellRangeDuringDrag, mergedTableRegionAt, parseTableClipboard, rectangularSelectionBounds, shouldSelectEmptyCell, shouldSelectWholeCell, shouldSelectWholeCellByGesture, tableCellAnchorAt, tableCellPresentationAt, tableClipboardHtml, tableClipboardPayload, tableClipboardText, type CellBounds, type CellPoint, type CellRange, type TableClipboardPayload } from '../table'
 import { executeTableCommand } from '../slateCommands'
@@ -30,6 +30,30 @@ const CELL_TEXT_MARKS: Array<{ key: CellTextMark; icon: typeof Bold; title: stri
 ]
 const TableSelectionContext = createContext<{ table: TableElement; range: CellRange | null; bounds: CellBounds | null; multiple: boolean; hover(point: CellPoint): void; context(point: CellPoint, event: MouseEvent<HTMLTableCellElement>): void; begin(point: CellPoint, event: PointerEvent<HTMLTableCellElement>): void; extend(point: CellPoint, event: PointerEvent<HTMLTableCellElement>): void; end(point: CellPoint, event: PointerEvent<HTMLTableCellElement>, text: string): void } | null>(null)
 
+function tableCaretRect(scroll: HTMLElement | null) {
+  const selection = window.getSelection()
+  if (!selection?.isCollapsed || !selection.rangeCount || !scroll?.contains(selection.anchorNode)) return
+  const rect = selection.getRangeAt(0).getBoundingClientRect()
+  if (rect.height > 0) return rect
+}
+
+function cellMenuPosition(x: number, y: number, touchAnchor?: DOMRect): CSSProperties {
+  const viewport = window.visualViewport
+  const leftEdge = (viewport?.offsetLeft ?? 0) + 8, topEdge = (viewport?.offsetTop ?? 0) + 8
+  const width = (viewport?.width ?? window.innerWidth) - 16, height = (viewport?.height ?? window.innerHeight) - 16
+  const left = Math.max(leftEdge, Math.min(x, leftEdge + width - 272))
+  if (!touchAnchor) {
+    return { left, top: Math.max(topEdge, Math.min(y, topEdge + height - 390)), maxHeight: height }
+  }
+  // Native insertion handles paint above web content. Leave room for the
+  // handle instead of clearing the selection or dismissing the keyboard.
+  const above = touchAnchor.top - 8 - topEdge
+  const below = topEdge + height - touchAnchor.bottom - 32
+  return above > below
+    ? { left, top: topEdge + above, transform: 'translateY(-100%)', maxWidth: width, maxHeight: above }
+    : { left, top: topEdge + height - below, maxWidth: width, maxHeight: below }
+}
+
 export function TableBlock({ attributes, children, element }: { attributes: Record<string, unknown>; children: ReactNode; element: TableElement }) {
   const { t } = useEditorI18n()
 
@@ -40,7 +64,7 @@ export function TableBlock({ attributes, children, element }: { attributes: Reco
     if (tableEntry?.[0].id !== element.id) return null
     const cellEntry = Editor.above(current, { at: current.selection.focus, match: node => Element.isElement(node) && node.type === 'table-cell' })
     if (!cellEntry || !Path.isAncestor(tableEntry[1], cellEntry[1])) return null
-    return { row: cellEntry[1][tableEntry[1].length], column: cellEntry[1][tableEntry[1].length + 1] }
+    return { row: cellEntry[1][tableEntry[1].length], column: cellEntry[1][tableEntry[1].length + 1], collapsed: Range.isCollapsed(current.selection) }
   })
   const hasCaret = Boolean(caretCell)
   const blockRef = useRef<HTMLDivElement>(null)
@@ -53,7 +77,19 @@ export function TableBlock({ attributes, children, element }: { attributes: Reco
   const dragAnchor = useRef<CellPoint | null>(null)
   const dragOrigin = useRef<{ x: number; y: number } | null>(null)
   const lastCell = useRef<CellPoint | null>(null)
+  const [touchCell, setTouchCell] = useState<CellPoint | null>(null)
   const [cellRange, setCellRange] = useState<CellRange | null>(null)
+  const showCellActions = !readOnly && !cellRange && touchCell && caretCell?.collapsed && touchCell.row === caretCell.row && touchCell.column === caretCell.column
+  useLayoutEffect(() => {
+    // The action sits beside the scroller. Reveal a caret that was in the
+    // newly reserved space without scrolling the surrounding document.
+    const scroll = scrollRef.current
+    if (!showCellActions || !scroll) return
+    const caret = tableCaretRect(scroll)
+    if (!caret) return
+    const clipped = caret.right - scroll.getBoundingClientRect().right
+    if (clipped >= 0) scroll.scrollLeft += clipped + 12
+  }, [showCellActions])
   const showTools = useCellRangeToolbar(editor, tableRef, cellRange, draggingCells)
   const [openPanel, setOpenPanel] = useState<'cell-color' | 'font-size' | 'text-color' | null>(null)
   const [toolbarPosition, setToolbarPosition] = useState<{ left: number; top: number } | null>(null)
@@ -61,7 +97,26 @@ export function TableBlock({ attributes, children, element }: { attributes: Reco
   const [rowMetrics, setRowMetrics] = useState<Array<{ top: number; bottom: number; height: number }>>([])
   const [hoveredCell, setHoveredCell] = useState<CellPoint | null>(null)
   const [axisMenu, setAxisMenu] = useState<{ axis: 'column' | 'row'; index: number } | null>(null)
-  const [contextMenu, setContextMenu] = useState<{ left: number; top: number; point: CellPoint } | null>(null)
+  const [contextMenu, setContextMenu] = useState<{ style: CSSProperties; point: CellPoint; touchAnchor?: DOMRect } | null>(null)
+  const menuAnchor = contextMenu?.touchAnchor
+  useLayoutEffect(() => {
+    if (!menuAnchor) return
+    // A touch menu may open while the software keyboard is still animating.
+    const measure = () => {
+      const caret = tableCaretRect(scrollRef.current) ?? menuAnchor
+      const style = cellMenuPosition(menuAnchor.left, menuAnchor.bottom, caret)
+      setContextMenu(current => current?.touchAnchor === menuAnchor ? { ...current, style } : current)
+    }
+    const viewport = window.visualViewport
+    window.addEventListener('resize', measure)
+    viewport?.addEventListener('resize', measure)
+    viewport?.addEventListener('scroll', measure)
+    return () => {
+      window.removeEventListener('resize', measure)
+      viewport?.removeEventListener('resize', measure)
+      viewport?.removeEventListener('scroll', measure)
+    }
+  }, [menuAnchor])
   const [batchCount, setBatchCount] = useState(1)
   const [insertHover, setInsertHover] = useState<{ axis: 'row' | 'column'; index: number } | null>(null)
   const columnCount = element.columns.length
@@ -174,7 +229,7 @@ export function TableBlock({ attributes, children, element }: { attributes: Reco
   useEffect(() => {
     const clearSelection = (event: globalThis.PointerEvent) => {
       if (blockRef.current?.contains(event.target as globalThis.Node)) return
-      dragAnchor.current = null; lastCell.current = null; setCellRange(null); setOpenPanel(null)
+      dragAnchor.current = null; lastCell.current = null; setTouchCell(null); setCellRange(null); setOpenPanel(null)
       document.dispatchEvent(new CustomEvent('sk:table-range-selection', { detail: { active: false } }))
     }
     document.addEventListener('pointerdown', clearSelection); return () => document.removeEventListener('pointerdown', clearSelection)
@@ -248,10 +303,10 @@ export function TableBlock({ attributes, children, element }: { attributes: Reco
     return () => document.removeEventListener('keydown', clear, true)
   }, [cellRange, selectionBounds?.minRow, selectionBounds?.maxRow, selectionBounds?.minColumn, selectionBounds?.maxColumn, element])
   const tableWidth = effectiveWidths.reduce((sum, width) => sum + width, 0); let cumulative = 0
-  const popupPosition = (left: number, top: number, width: number, height: number) => ({
-    left: Math.max(8, Math.min(left, window.innerWidth - width - 8)),
-    top: Math.max(8, Math.min(top, window.innerHeight - height - 8)),
-  })
+  const openCellMenu = (point: CellPoint, x: number, y: number, touchAnchor?: DOMRect) => {
+    resetSelection(); setHoveredCell(point); setBatchCount(1)
+    setContextMenu({ point, touchAnchor, style: cellMenuPosition(x, y, touchAnchor && (tableCaretRect(scrollRef.current) ?? touchAnchor)) })
+  }
   const openAxisMenu = (axis: 'column' | 'row', index: number, event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation()
     if (readOnly) return
@@ -268,20 +323,24 @@ export function TableBlock({ attributes, children, element }: { attributes: Reco
   const selectionApi = useMemo(() => ({
     table: element, range: cellRange, bounds: selectionBounds, multiple: isMultiple,
     hover: (point: CellPoint) => { if (!axisMenu && !contextMenu) setHoveredCell(point) },
-    context: (point: CellPoint, event: MouseEvent<HTMLTableCellElement>) => { if (readOnly) return;
+    context: (point: CellPoint, event: MouseEvent<HTMLTableCellElement>) => {
+      if (readOnly) return
+      // A long press can send a plain MouseEvent after pointercancel. Keep the
+      // touch origin through cancellation so the browser can select the word.
+      const type = (event.nativeEvent as globalThis.PointerEvent).pointerType
+      if (type === 'touch' || (!type && touchCell?.row === point.row && touchCell.column === point.column)) return
       event.preventDefault(); event.stopPropagation()
-      setHoveredCell(point); setAxisMenu(null); setBatchCount(1)
-      setCellRange(null); setOpenPanel(null)
-      document.dispatchEvent(new CustomEvent('sk:table-range-selection', { detail: { active: false } }))
-      setContextMenu({ ...popupPosition(event.clientX, event.clientY, 272, 390), point })
+      openCellMenu(point, event.clientX, event.clientY)
     },
     begin: (point: CellPoint, event: PointerEvent<HTMLTableCellElement>) => { if (readOnly) return;
       setAxisMenu(null)
       const target = event.target as HTMLElement
       const embeddedInteraction = Boolean(target.closest('input, textarea, select, button, a, [contenteditable="false"], .sk-card, .sk-code, .sk-image, .sk-attachment, .sk-diagram-figure'))
-      cellSelectionEligible.current = !embeddedInteraction
-      draggingCells.current = !embeddedInteraction; didExtendCells.current = false; dragAnchor.current = point; dragOrigin.current = { x: event.clientX, y: event.clientY }
-      if (embeddedInteraction) {
+      const touch = event.pointerType === 'touch'
+      setTouchCell(touch ? point : null)
+      cellSelectionEligible.current = !touch && !embeddedInteraction
+      draggingCells.current = cellSelectionEligible.current; didExtendCells.current = false; dragAnchor.current = point; dragOrigin.current = { x: event.clientX, y: event.clientY }
+      if (!cellSelectionEligible.current) {
         setCellRange(null); setOpenPanel(null); lastCell.current = point
         document.dispatchEvent(new CustomEvent('sk:table-range-selection', { detail: { active: false } }))
         return
@@ -296,6 +355,7 @@ export function TableBlock({ attributes, children, element }: { attributes: Reco
       lastCell.current = point
     },
     extend: (point: CellPoint, event: PointerEvent<HTMLTableCellElement>) => {
+      if (event.pointerType === 'touch') return
       const anchor = dragAnchor.current
       if ((event.buttons & 1) === 0) { stopCellDrag(); return }
       if (!draggingCells.current || !anchor) return
@@ -307,7 +367,7 @@ export function TableBlock({ attributes, children, element }: { attributes: Reco
     end: (point: CellPoint, event: PointerEvent<HTMLTableCellElement>, text: string) => {
       const anchor = dragAnchor.current; const origin = dragOrigin.current; const extended = didExtendCells.current; const eligible = cellSelectionEligible.current
       stopCellDrag()
-      if (!eligible) return
+      if (!eligible || readOnly || event.pointerType === 'touch') return
       if (extended || (anchor && (anchor.row !== point.row || anchor.column !== point.column))) return
       if (cellRange) return
       if (!text.trim()) {
@@ -349,7 +409,7 @@ export function TableBlock({ attributes, children, element }: { attributes: Reco
       const caret = DOMEditor.toSlateRange(editor, native, { exactMatch: true, suppressThrow: true })
       if (caret && (!editor.selection || !Range.equals(editor.selection, caret))) Transforms.select(editor, caret)
     },
-  }), [readOnly, axisMenu, cellRange, contextMenu, editor, element, isMultiple, selectionBounds])
+  }), [readOnly, axisMenu, cellRange, contextMenu, editor, element, isMultiple, selectionBounds, touchCell])
   const hoveredModel = hoveredCell ? tableCellPresentationAt(element, hoveredCell.row, hoveredCell.column) : undefined
   const runAxisAction = (action: () => void) => { action(); setAxisMenu(null); setContextMenu(null); setHoveredCell(null) }
   return <TableSelectionContext.Provider value={selectionApi}><div {...attributes} ref={blockRef} className={`sk-table-block ${hasCaret ? 'has-editor-selection' : ''} ${cellRange ? 'has-active-cell' : ''} ${isMultiple ? 'has-multi-selection' : ''} ${axisMenu ? 'has-axis-menu' : ''}`} onPointerLeave={() => { if (!axisMenu && !contextMenu) setHoveredCell(null) }}>
@@ -407,7 +467,18 @@ export function TableBlock({ attributes, children, element }: { attributes: Reco
       <div className="sk-table-resizers" contentEditable={false}>{Array.from({ length: columnCount }, (_, index) => { cumulative += effectiveWidths[index]; return <div key={index} className="sk-table-boundary is-column" role="separator" aria-label={t("ui.resizeColumnValue", { 0: index + 1 })} style={{ zIndex: 12, touchAction: 'none', left: columnLines[index] === undefined ? cumulative : columnLines[index] }} onPointerDown={event => resize.start(event, 'column', index)}><i /></div> })}</div>
       <div className="sk-table-row-resizers" contentEditable={false}>{rowMetrics.map((row, index) => <div key={index} className="sk-table-boundary is-row" role="separator" aria-label={t("ui.resizeRowValue", { 0: index + 1 })} style={{ touchAction: 'none', top: row.bottom }} onPointerDown={event => resize.start(event, 'row', index)}><i /></div>)}</div>
     </div></div>
-    {contextMenu && <div className="sk-table-context-menu" contentEditable={false} style={{ left: contextMenu.left, top: contextMenu.top }} onPointerDown={event => event.stopPropagation()}>
+    {showCellActions &&
+      <button type="button" className="sk-table-cell-actions" contentEditable={false} aria-label={t('ui.cellActions')} aria-expanded={Boolean(contextMenu)}
+        style={{ top: `calc(var(--table-controls-height) + ${rowMetrics[touchCell.row]?.top ?? 0}px)` }}
+        onPointerDown={event => event.stopPropagation()}
+        onMouseDown={event => event.preventDefault()}
+        onClick={event => {
+          event.stopPropagation()
+          if (contextMenu) { setContextMenu(null); return }
+          const rect = event.currentTarget.getBoundingClientRect()
+          openCellMenu(touchCell, rect.left, rect.bottom, rect)
+        }}><Ellipsis size={20} /></button>}
+    {contextMenu && !readOnly && <div className="sk-table-context-menu" contentEditable={false} style={contextMenu.style} onPointerDown={event => event.stopPropagation()}>
       <div className="sk-table-context-heading"><span>{t("ui.cellActions")}</span><label>{t("ui.count")}<input type="number" min={1} max={20} value={batchCount} onChange={event => setBatchCount(Math.max(1, Math.min(20, Number(event.target.value) || 1)))} /></label></div>
       <button onClick={() => runAxisAction(() => addRows(contextMenu.point.row, batchCount))}><Plus size={15} />{t("table.insertAbove")}{batchCount} {t("ui.row")}</button>
       <button onClick={() => runAxisAction(() => addRows(contextMenu.point.row + Math.max(1, hoveredModel?.rowspan ?? 1), batchCount))}><Plus size={15} />{t("table.insertBelow")}{batchCount} {t("ui.row")}</button>

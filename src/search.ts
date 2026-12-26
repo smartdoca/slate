@@ -1,4 +1,5 @@
-import { Editor, Element, Node, Path, Text, Transforms, type NodeEntry, type Point, type Range } from 'slate'
+import { Editor, Element, Node, Path, Range, Text, Transforms, type NodeEntry, type Point } from 'slate'
+import { blockOffset } from './positions'
 import { HistoryEditor } from 'slate-history'
 import { ReactEditor } from 'slate-react'
 import type { EditorFindMatch, EditorFindOptions, RichEditor, RichElement } from './types'
@@ -74,6 +75,28 @@ export function findEditorText(editor: RichEditor, query: string, options: Edito
     })
   }
   return matches
+}
+
+/** Unlike search results, this match can overlap other occurrences of the same text. */
+export function selectionMatch(editor: RichEditor, selection: Range): Extract<EditorFindMatch, { kind: 'text' }> | null {
+  if (Range.isCollapsed(selection)) return null
+  const [first, last] = Range.edges(selection)
+  for (const point of [first, last]) {
+    const leaf = Node.getIf(editor, point.path)
+    if (!Text.isText(leaf) || !Number.isSafeInteger(point.offset) || point.offset < 0 || point.offset > leaf.text.length) return null
+  }
+  const block = Editor.above(editor, { at: first, match: n => Element.isElement(n) && Editor.isBlock(editor, n), mode: 'lowest' })
+  if (!block || !Element.isElement(block[0]) || !block[0].id || Editor.hasBlocks(editor, block[0]) || !Path.isAncestor(block[1], last.path)) return null
+  for (const [node] of Editor.nodes(editor, { at: selection, voids: true })) {
+    if (Element.isElement(node) && (node.type === 'code-block' || editor.isVoid(node))) return null
+  }
+  const { blockId, offset: start } = blockOffset(editor, first)
+  const { offset: end } = blockOffset(editor, last)
+  const text = Editor.string(editor, selection)
+  if (!text || end - start !== text.length) return null
+  const revision = getEditorRevision(editor)
+  const range = { anchor: { path: [...first.path], offset: first.offset }, focus: { path: [...last.path], offset: last.offset } }
+  return { id: `${revision}:${blockId}:text:${start}:${end}:selection`, revision, blockId, kind: 'text', text, start, end, range }
 }
 
 const currentCodeEntry = (editor: RichEditor, match: EditorFindMatch) => {
